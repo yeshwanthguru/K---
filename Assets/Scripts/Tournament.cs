@@ -129,6 +129,16 @@ public class Tournament
 
     // Higher morale makes the opposition tackle less often, lower morale makes them tackle more.
     public float MoraleFactor => 1.2f - 0.4f * morale / 100f;
+    // Fit players who are not on court: the substitutes for a match.
+    public List<PlayerData> FitBench()
+    {
+        List<PlayerData> onCourt = Lineup();
+        var bench = new List<PlayerData>();
+        foreach (PlayerData p in squad)
+            if (!onCourt.Contains(p) && !p.Injured) bench.Add(p);
+        return bench;
+    }
+
     public PlayerData Raider => Lineup()[captain];
     public PlayerData Defender => Lineup()[(captain + 1) % Starters];
 

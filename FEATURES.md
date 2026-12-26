@@ -15,7 +15,10 @@
 - [x] Feints (a FEINT button or F key on your raid: defenders chase slowly and tackle rarely for 1.2 seconds, then a 4-second recharge)
 - [x] Defender formations (pick WIDE, BALANCED or TIGHT before each of your defences; 6 seconds to choose, keys 1/2/3 on a keyboard)
 - [x] Timeouts (two per match, during the formation pick; stops the clock; TIMEOUT button or T key; AI teams do not call them)
-- [ ] Pause menu and settings (difficulty, audio, left- or right-handed controls)
+- [x] Mid-match substitutions (two per match, defenders only, during the formation pick; SUB button or S key)
+- [x] Tie-break shootout (level after six raids: five raids each with no revivals or all-outs, then a golden raid)
+- [x] Pause menu (PAUSE button or Esc; resume or quit to title)
+- [ ] Pause menu options: difficulty and left- or right-handed controls (audio is in Settings)
 - [x] Replay after a big tag or an all-out (a slow-motion moment; no full replay yet)
 
 ## Career and season
@@ -93,7 +96,7 @@ What the market shows, and what it means for us:
 - [x] Super raids (3+ tags, +1 point) and mega raids (5+ tags, +2 points)
 - [x] Breath meter that drains during a raid, tied to the breath stat (shown as text: Breath [#####-----])
 - [x] Difficulty levels: Easy, Normal, Hard (quick match)
-- [ ] Practice levels with objectives (for example, "tag three in one raid")
+- [x] Practice drills with objectives (four drills, one short match each: tag three, chain tags, stop a raid, all out)
 - [ ] Friends and local leaderboards
 - [x] Village events that feel like manager career surprises: injuries, money problems, a rival's offer (money problems and a rival's offer are in; injuries are a separate feature)
 

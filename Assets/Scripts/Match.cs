@@ -10,6 +10,9 @@ public enum DefenceFormation { Wide, Balanced, Tight }
 public class Match
 {
     const int RaidsPerSide = 3;
+    const int RegulationRaids = RaidsPerSide * 2;
+    const int ShootoutRaids = 5;        // tie-break raids each side
+    const int MaxSubs = 2;              // defender substitutions per match
     const float Baseline = 9f;          // raider's distance from the centre line
     const float DefenceLine = 4f;       // defenders stand this far from the centre
     const float BonusLine = 4.5f;         // caught beyond this line gives the defence a bonus point
@@ -36,6 +39,9 @@ public class Match
     public int TheirScore { get; private set; }
     public float RaidTimeLeft { get; private set; }
     public int TimeoutsLeft { get; private set; } = MaxTimeouts;
+    public int SubsLeft { get; private set; } = MaxSubs;
+    public bool InShootout { get; private set; }
+    public int AllOuts => allOuts;
     public bool TimeoutCalled { get; private set; } // true while a timeout holds the formation clock
 
     // 1 when the raid starts, 0 when breath runs out. Shown as the breath meter.
@@ -60,7 +66,8 @@ public class Match
     readonly float raiderSpeed;
     readonly float raidSeconds;
     readonly float tagRange;
-    readonly float humanTackleChance;
+    float humanTackleChance;
+    int raidLimit;          // raids in this match: six, plus the tie-break if level
     readonly float tackleResistance;
     readonly int weakDefender;          // index of the scouted weak defender on the rival team, or -1
 
@@ -100,9 +107,10 @@ public class Match
     int bonusPoints;
     int defenceTackles;     // tackles your defence made, for the challenges
 
-    public Match(PlayerData raiderData, PlayerData defenderData, string opponentName, float difficulty, int weakDefender = -1)
+    public Match(PlayerData raiderData, PlayerData defenderData, string opponentName, float difficulty, int weakDefender = -1, int raidLimit = RegulationRaids)
     {
         this.weakDefender = weakDefender;
+        this.raidLimit = raidLimit;
         RaiderName = raiderData.Name;
         OpponentName = opponentName;
         Difficulty = difficulty;
@@ -191,6 +199,16 @@ public class Match
         TimeoutCalled = true;
         Instruction = "TIMEOUT. Take your time. Pick your defence.";
         LastEvent = $"Timeout called. {TimeoutsLeft} left.";
+        return true;
+    }
+
+    // Human input: during your formation pick, bring a fresh defender on in place of your defender.
+    public bool SubstituteDefender(PlayerData incoming)
+    {
+        if (Phase != MatchPhase.Formation || SubsLeft <= 0 || incoming == null) return false;
+        SubsLeft--;
+        humanTackleChance = 0.5f + 0.04f * incoming.Defence;
+        LastEvent = $"SUB: {incoming.Name} comes on to defend. {SubsLeft} subs left.";
         return true;
     }
 
@@ -286,7 +304,7 @@ public class Match
         pendingChains = 0;
         chainWindow = 0f;
         feintLeft = 0f;
-        revivalUsed = false;
+        revivalUsed = InShootout; // no revivals in the tie-break
         holdLeft = 0f;
         doOrDie = emptyStreak[youRaid ? 0 : 1] >= 2;
         RaidTimeLeft = raidSeconds;
@@ -484,7 +502,7 @@ public class Match
         {
             if (!p.Out) { allOut = false; break; }
         }
-        if (allOut) AllOut();
+        if (allOut && !InShootout) AllOut();
     }
 
     // Every defender is out: the raiding side gets a bonus, and the defence comes back on court.
@@ -569,7 +587,20 @@ public class Match
         }
 
         raidsPlayed++;
-        if (raidsPlayed >= RaidsPerSide * 2)
+        if (!InShootout && raidsPlayed == RegulationRaids && YourScore == TheirScore && raidLimit == RegulationRaids)
+        {
+            // Level after regulation: tie-break, five raids each, no revivals or all-outs.
+            InShootout = true;
+            raidLimit = RegulationRaids + 2 * ShootoutRaids;
+            LastEvent = "Level after six raids. Tie-break shootout!";
+            StartCountdown();
+            return;
+        }
+
+        // Golden raid: if the shootout is still level when its raids run out, play on until a raid settles it.
+        if (InShootout && raidsPlayed >= raidLimit && YourScore == TheirScore) raidLimit++;
+
+        if (raidsPlayed >= raidLimit)
         {
             Phase = MatchPhase.Finished;
             Instruction = YourScore > TheirScore ? "You win the match!"

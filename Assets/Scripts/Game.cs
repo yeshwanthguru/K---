@@ -12,7 +12,14 @@ public class Game : MonoBehaviour
 
     GameObject titlePanel, creationPanel, storyPanel, reportPanel, fixturesPanel, squadPanel, quickPanel, hud, resultPanel;
     GameObject continueButton, tagButton, tackleButton, feintButton, formationPanel, settingsPanel;
-    Button timeoutButton;
+    Button timeoutButton, subButton;
+    GameObject pausePanel, practicePanel;
+    Button[] drillButtons = new Button[Drills.All.Length];
+    Text practiceText;
+    bool paused;
+    int drillIndex = -1;    // which practice drill is running, or -1
+    int nextBench;          // next bench player to bring on
+    System.Collections.Generic.List<PlayerData> bench = new System.Collections.Generic.List<PlayerData>();
     Text settingsText;
     Text creationText, storyText, reportText, fixturesText, squadText, resultText;
     Text scoreText, infoText, eventText, timerText;
@@ -70,7 +77,8 @@ public class Game : MonoBehaviour
             slowLeft -= Time.unscaledDeltaTime;
             if (slowLeft <= 0f) Time.timeScale = 1f;
         }
-        if (match == null || matchEnded) return;
+        if (match != null && !matchEnded && Input.GetKeyDown(KeyCode.Escape)) TogglePause();
+        if (match == null || matchEnded || paused) return;
 
         float lane = (rightButton.IsHeld ? 1f : 0f) - (leftButton.IsHeld ? 1f : 0f);
         if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) lane += 1f;
@@ -89,6 +97,7 @@ public class Game : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Alpha2)) ChooseFormation(DefenceFormation.Balanced);
             if (Input.GetKeyDown(KeyCode.Alpha3)) ChooseFormation(DefenceFormation.Tight);
             if (Input.GetKeyDown(KeyCode.T)) match.CallTimeout();
+            if (Input.GetKeyDown(KeyCode.S)) SubstituteDefender();
         }
 
         // Slow motion for a moment after an all-out or a big raid (2.2 real seconds at 40% speed).
@@ -223,8 +232,9 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(0, -60), new Vector2(520, 150), CreateCareer);
         continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-300, -230), new Vector2(520, 150), ContinueCareer).gameObject;
         UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(300, -230), new Vector2(520, 150), ShowSettings);
-        UIBuilder.MenuButton(titlePanel.transform, "QUICK MATCH", new Vector2(-300, -400), new Vector2(500, 150), ShowQuickMenu);
-        UIBuilder.MenuButton(titlePanel.transform, "RECORDS", new Vector2(300, -400), new Vector2(500, 150), ShowRecords);
+        UIBuilder.MenuButton(titlePanel.transform, "QUICK MATCH", new Vector2(-560, -400), new Vector2(420, 150), ShowQuickMenu);
+        UIBuilder.MenuButton(titlePanel.transform, "PRACTICE", new Vector2(0, -400), new Vector2(420, 150), ShowPractice);
+        UIBuilder.MenuButton(titlePanel.transform, "RECORDS", new Vector2(560, -400), new Vector2(420, 150), ShowRecords);
 
         recordsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(recordsPanel.transform, "Record Book", 70, Center, new Vector2(0, 380), new Vector2(1400, 120));
@@ -286,13 +296,15 @@ public class Game : MonoBehaviour
             () => { if (match != null) match.PressTackle(); }).gameObject;
         feintButton = UIBuilder.ActionButton(hud.transform, "FEINT", new Vector2(1f, 0f), new Vector2(-540, 160), new Vector2(260, 200),
             () => { if (match != null) match.PressFeint(); }).gameObject;
+        UIBuilder.ActionButton(hud.transform, "PAUSE", new Vector2(0f, 1f), new Vector2(130, -70), new Vector2(220, 100), TogglePause);
 
         formationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.35f)).gameObject;
         UIBuilder.Label(formationPanel.transform, "Pick your defence", 52, Center, new Vector2(0, 260), new Vector2(1400, 100));
         UIBuilder.MenuButton(formationPanel.transform, "1 WIDE", new Vector2(-600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Wide));
         UIBuilder.MenuButton(formationPanel.transform, "2 BALANCED", new Vector2(0, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Balanced));
         UIBuilder.MenuButton(formationPanel.transform, "3 TIGHT", new Vector2(600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Tight));
-        timeoutButton = UIBuilder.MenuButton(formationPanel.transform, "TIMEOUT", new Vector2(0, -260), new Vector2(560, 150), () => { if (match != null) match.CallTimeout(); });
+        timeoutButton = UIBuilder.MenuButton(formationPanel.transform, "TIMEOUT", new Vector2(-320, -260), new Vector2(480, 150), () => { if (match != null) match.CallTimeout(); });
+        subButton = UIBuilder.MenuButton(formationPanel.transform, "SUB", new Vector2(320, -260), new Vector2(480, 150), SubstituteDefender);
         formationPanel.SetActive(false);
 
         settingsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -316,6 +328,25 @@ public class Game : MonoBehaviour
         eventButtonB = UIBuilder.MenuButton(eventPanel.transform, "B", new Vector2(0, -230), new Vector2(1100, 140), () => ChooseEvent(1));
         eventContinueButton = UIBuilder.MenuButton(eventPanel.transform, "CONTINUE", new Vector2(0, -230), new Vector2(520, 140), ContinueFromEvent).gameObject;
         eventContinueButton.SetActive(false);
+
+        pausePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.85f)).gameObject;
+        UIBuilder.Label(pausePanel.transform, "Paused", 90, Center, new Vector2(0, 280), new Vector2(1400, 160));
+        UIBuilder.Label(pausePanel.transform, "Quitting goes back to the title. Your career resumes from the last save.", 36, Center, new Vector2(0, 100), new Vector2(1400, 120));
+        UIBuilder.MenuButton(pausePanel.transform, "RESUME", new Vector2(0, -60), new Vector2(520, 150), TogglePause);
+        UIBuilder.MenuButton(pausePanel.transform, "QUIT TO TITLE", new Vector2(0, -240), new Vector2(560, 150), ShowTitle);
+        pausePanel.SetActive(false);
+
+        practicePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(practicePanel.transform, "Practice Drills", 70, Center, new Vector2(0, 360), new Vector2(1400, 120));
+        practiceText = UIBuilder.Label(practicePanel.transform, "", 34, Center, new Vector2(0, 110), new Vector2(1600, 340));
+        for (int i = 0; i < Drills.All.Length; i++)
+        {
+            int index = i;
+            drillButtons[i] = UIBuilder.MenuButton(practicePanel.transform, Drills.All[i].Title,
+                new Vector2(i % 2 == 0 ? -340 : 340, i < 2 ? -170 : -310), new Vector2(560, 120), () => StartDrill(index));
+        }
+        UIBuilder.MenuButton(practicePanel.transform, "BACK", new Vector2(0, -440), new Vector2(420, 130), ShowTitle);
+        practicePanel.SetActive(false);
     }
 
     void SetOnly(GameObject active)
@@ -330,6 +361,7 @@ public class Game : MonoBehaviour
         hud.SetActive(active == hud);
         resultPanel.SetActive(active == resultPanel);
         recordsPanel.SetActive(active == recordsPanel);
+        practicePanel.SetActive(active == practicePanel);
         if (eventPanel != null) eventPanel.SetActive(active == eventPanel);
         if (settingsPanel != null) settingsPanel.SetActive(active == settingsPanel);
 
@@ -367,7 +399,7 @@ public class Game : MonoBehaviour
 
     // Only touches the UI when something changed, so the game doesn't build new strings every frame.
     int hudYourScore = -1, hudTheirScore = -1, hudSeconds = -1;
-    string hudInstruction, hudEvent, hudTimeout;
+    string hudInstruction, hudEvent, hudTimeout, hudSub;
     bool hudTagShown, hudTackleShown;
     bool hudButtonsSet;
 
@@ -429,7 +461,82 @@ public class Game : MonoBehaviour
                 timeoutButton.GetComponentInChildren<Text>().text = timeoutState;
                 timeoutButton.interactable = match.TimeoutsLeft > 0 && !match.TimeoutCalled;
             }
+            bool subsOpen = match.SubsLeft > 0 && nextBench < bench.Count;
+            string subState = subsOpen ? $"SUB ({match.SubsLeft} left)" : "NO SUBS LEFT";
+            if (subState != hudSub)
+            {
+                hudSub = subState;
+                subButton.GetComponentInChildren<Text>().text = subState;
+                subButton.interactable = subsOpen;
+            }
         }
+    }
+
+    void TogglePause()
+    {
+        if (match == null || matchEnded) return;
+        paused = !paused;
+        pausePanel.SetActive(paused);
+        Time.timeScale = paused ? 0f : (slowLeft > 0f ? 0.4f : 1f);
+    }
+
+    // Brings the next fit bench player on to defend. Two subs per match.
+    void SubstituteDefender()
+    {
+        if (match == null || nextBench >= bench.Count) return;
+        if (match.SubstituteDefender(bench[nextBench])) nextBench++;
+    }
+
+    void ShowPractice()
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < Drills.All.Length; i++)
+        {
+            Drills.Drill d = Drills.All[i];
+            bool done = Drills.Done(d.Id);
+            drillButtons[i].GetComponentInChildren<Text>().text = d.Title + (done ? "  (passed)" : "");
+            sb.AppendLine(d.Title + ": " + d.Goal);
+        }
+        practiceText.text = sb.ToString() + "
+Each drill is one short match. Passing one saves it.";
+        SetOnly(practicePanel);
+    }
+
+    void StartDrill(int index)
+    {
+        career = null;
+        quickMode = true;
+        drillIndex = index;
+        quickOpponentCity = "Drill";
+        paused = false;
+        bench = new System.Collections.Generic.List<PlayerData>();
+        nextBench = 0;
+
+        match?.Dispose();
+        match = new Match(PlayerData.Create(), PlayerData.Create(), "Drill", 0.6f, -1, Drills.Raids);
+        match.OnEvent = OnMatchEvent;
+        sfx.StartCrowd();
+        matchEnded = false;
+        Time.timeScale = 1f;
+
+        hudYourScore = -1;
+        hudTheirScore = -1;
+        hudSeconds = -1;
+        hudInstruction = null; hudTimeout = null; hudSub = null;
+        hudEvent = null;
+        hudButtonsSet = false;
+        SetOnly(hud);
+    }
+
+    // The drill result, shown on the report. A passed drill is saved.
+    string DrillNote()
+    {
+        Drills.Drill d = Drills.All[drillIndex];
+        bool passed = Drills.Met(d, match);
+        if (passed) Drills.MarkDone(d.Id);
+        return "
+
+" + (passed ? "DRILL PASSED: " : "DRILL NOT MET: ") + d.Title + ". " + d.Goal;
     }
 
     void ChooseFormation(DefenceFormation f)
@@ -452,6 +559,9 @@ public class Game : MonoBehaviour
         match = null;
         career = null;
         quickMode = false;
+        drillIndex = -1;
+        paused = false;
+        if (pausePanel != null) pausePanel.SetActive(false);
         continueButton.SetActive(SaveSystem.HasSave);
         challengeLabel.text = Challenges.Describe();
         SetOnly(titlePanel);
@@ -499,6 +609,11 @@ public class Game : MonoBehaviour
     {
         match?.Dispose();
         quickMode = false;
+        drillIndex = -1;
+        paused = false;
+        Time.timeScale = 1f;
+        bench = career.FitBench();
+        nextBench = 0;
         match = new Match(career.Raider, career.Defender, career.CurrentOpponent.Name, career.Difficulty * career.MoraleFactor,
             Scouting.WeakIndex(career.CurrentOpponent));
         match.OnEvent = OnMatchEvent;
@@ -509,7 +624,7 @@ public class Game : MonoBehaviour
         hudYourScore = -1;
         hudTheirScore = -1;
         hudSeconds = -1;
-        hudInstruction = null; hudTimeout = null;
+        hudInstruction = null; hudTimeout = null; hudSub = null;
         hudEvent = null;
         hudButtonsSet = false;
         SetOnly(hud);
@@ -534,6 +649,10 @@ public class Game : MonoBehaviour
 
         career = null;
         quickMode = true;
+        drillIndex = -1;
+        paused = false;
+        bench = new System.Collections.Generic.List<PlayerData>();
+        nextBench = 0;
         quickOpponentCity = TNData.Pick(TNData.Cities);
         Team opponent = Team.Create(quickOpponentCity, 3);
 
@@ -546,7 +665,7 @@ public class Game : MonoBehaviour
         hudYourScore = -1;
         hudTheirScore = -1;
         hudSeconds = -1;
-        hudInstruction = null; hudTimeout = null;
+        hudInstruction = null; hudTimeout = null; hudSub = null;
         hudEvent = null;
         hudButtonsSet = false;
         SetOnly(hud);
@@ -560,8 +679,15 @@ public class Game : MonoBehaviour
 
         if (quickMode)
         {
-            challengeNote = CheckChallenge(false);
-            Records.AddMatch(match, match.YourScore > match.TheirScore);
+            if (drillIndex >= 0)
+            {
+                challengeNote = DrillNote();
+            }
+            else
+            {
+                challengeNote = CheckChallenge(false);
+                Records.AddMatch(match, match.YourScore > match.TheirScore);
+            }
             ShowReport(ShowTitle);
             return;
         }
