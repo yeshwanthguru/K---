@@ -16,6 +16,7 @@ public class RecordBook
     public int prestige;
     public int bestTimeAttack;
     public int bestSurvival;
+    public List<string> seasonLog = new List<string>(); // one line per finished season, newest last
     public List<string> trophies = new List<string>();
 }
 
@@ -68,6 +69,13 @@ public static class Records
         Save();
     }
 
+    public static void AddSeasonLog(string line)
+    {
+        Book.seasonLog.Add(line);
+        while (Book.seasonLog.Count > 10) Book.seasonLog.RemoveAt(0);
+        Save();
+    }
+
     public static void AddSurvival(int raidsStopped)
     {
         Book.bestSurvival = Mathf.Max(Book.bestSurvival, raidsStopped);
@@ -109,6 +117,11 @@ public static class Records
         sb.AppendLine($"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}");
         sb.AppendLine($"Best gauntlet: {b.bestGauntlet} rounds cleared    Prestige: {b.prestige}");
         sb.AppendLine($"Time attack best: {b.bestTimeAttack} points    Survival best: {b.bestSurvival} raids stopped");
+        if (b.seasonLog.Count > 0)
+        {
+            sb.AppendLine("Season archive:");
+            for (int i = Mathf.Max(0, b.seasonLog.Count - 5); i < b.seasonLog.Count; i++) sb.AppendLine("  " + b.seasonLog[i]);
+        }
         if (b.trophies.Count > 0)
         {
             sb.AppendLine("Trophy case:");

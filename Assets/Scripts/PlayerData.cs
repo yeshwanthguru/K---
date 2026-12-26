@@ -21,8 +21,11 @@ public class PlayerData
     public int Xp;      // raider experience, earned in career matches
     public int Style;   // 0 Balanced, 1 Quick, 2 Power
     public int Trained; // stat points earned by training
+    public int Mood;     // -2 to 2: up after wins, down after losses. Unhappy captains won't train.
+    public int Contract; // seasons left on the contract
+    public bool Talent;  // hidden until scouts report it after three matches; adds one to the stat cap
     // The stat cap rises by one after every five training points, up to two.
-    public int Cap => MaxStat + Mathf.Min(2, Trained / 5);
+    public int Cap => MaxStat + Mathf.Min(2, Trained / 5) + (Talent ? 1 : 0);
     public int Total => Speed + Breath + Strength + Raid + Defence;
 
     public static string StyleName(int s) => s == 1 ? "QUICK" : s == 2 ? "POWER" : "BALANCED";
@@ -33,7 +36,7 @@ public class PlayerData
     // A copy of this raider with the style and perks applied, for one match.
     public PlayerData Boosted()
     {
-        var b = new PlayerData { Name = Name, Speed = Speed, Breath = Breath, Strength = Strength, Raid = Raid, Defence = Defence, InjuredMatches = InjuredMatches, Xp = Xp, Style = Style, Trained = Trained };
+        var b = new PlayerData { Name = Name, Speed = Speed, Breath = Breath, Strength = Strength, Raid = Raid, Defence = Defence, InjuredMatches = InjuredMatches, Xp = Xp, Style = Style, Trained = Trained, Talent = Talent };
         if (Style == 1) { b.Speed = Mathf.Min(Cap, b.Speed + 2); b.Breath = Mathf.Max(1, b.Breath - 1); }
         if (Style == 2) { b.Strength = Mathf.Min(Cap, b.Strength + 2); b.Speed = Mathf.Max(1, b.Speed - 1); }
         b.Raid = Mathf.Min(Cap, b.Raid + PerkBonus);
@@ -49,7 +52,9 @@ public class PlayerData
             Breath = Random.Range(3, 8),
             Strength = Random.Range(3, 8),
             Raid = Random.Range(3, 8),
-            Defence = Random.Range(3, 8)
+            Defence = Random.Range(3, 8),
+            Contract = Random.Range(1, 4),
+            Talent = Random.value < 0.2f
         };
     }
 

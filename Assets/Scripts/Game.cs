@@ -31,6 +31,13 @@ public class Game : MonoBehaviour
     InputField importInput;
     string saveNote = "";
     GameObject ankleButton, talkPanel, tossPanel;
+    GameObject offseasonPanel;
+    Text offseasonText;
+    Button[] rookieButtons = new Button[3], offerButtons = new Button[3];
+    Button physioButton, stadiumButton;
+    System.Collections.Generic.List<PlayerData> rookies, offers;
+    bool rookieSigned, offerSigned;
+    System.Action offseasonNext;
     Button dummyButton;
     bool dummyOn;
     Light sun;
@@ -484,6 +491,23 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(talkPanel.transform, "KEEP CALM", new Vector2(340, -40), new Vector2(560, 130), () => PickTalk(3));
         talkPanel.SetActive(false);
 
+        offseasonPanel =UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.94f)).gameObject;
+        UIBuilder.Label(offseasonPanel.transform, "Off-season", 60, Center, new Vector2(0, 480), new Vector2(1600, 90));
+        UIBuilder.Label(offseasonPanel.transform, "Rookie draft (free, one signing):", 36, Center, new Vector2(0, 400), new Vector2(1600, 60));
+        UIBuilder.Label(offseasonPanel.transform, "Transfer window (one signing, costs money):", 36, Center, new Vector2(0, 200), new Vector2(1600, 60));
+        UIBuilder.Label(offseasonPanel.transform, "Club: physio and stadium", 36, Center, new Vector2(0, -40), new Vector2(1600, 60));
+        for (int i = 0; i < 3; i++)
+        {
+            int index = i;
+            rookieButtons[i] = UIBuilder.MenuButton(offseasonPanel.transform, "ROOKIE", new Vector2(-600 + 600 * i, 300), new Vector2(540, 120), () => SignRookie(index));
+            offerButtons[i] = UIBuilder.MenuButton(offseasonPanel.transform, "OFFER", new Vector2(-600 + 600 * i, 100), new Vector2(540, 120), () => SignOffer(index));
+        }
+        physioButton = UIBuilder.MenuButton(offseasonPanel.transform, "HIRE PHYSIO", new Vector2(-300, -150), new Vector2(540, 120), BuyPhysio);
+        stadiumButton = UIBuilder.MenuButton(offseasonPanel.transform, "STADIUM", new Vector2(300, -150), new Vector2(540, 120), BuyStadium);
+        offseasonText = UIBuilder.Label(offseasonPanel.transform, "", 30, Center, new Vector2(0, -290), new Vector2(1600, 110));
+        UIBuilder.MenuButton(offseasonPanel.transform, "CONTINUE", new Vector2(0, -420), new Vector2(460, 130), ContinueFromOffseason);
+        offseasonPanel.SetActive(false);
+
         tossPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
         UIBuilder.Label(tossPanel.transform, "Call the coin toss", 70, Center, new Vector2(0, 260), new Vector2(1400, 120));
         UIBuilder.MenuButton(tossPanel.transform, "HEADS", new Vector2(-300, -20), new Vector2(460, 150), () => PickToss(true));
@@ -523,6 +547,7 @@ public class Game : MonoBehaviour
         reportPanel.SetActive(active == reportPanel);
         fixturesPanel.SetActive(active == fixturesPanel);
         squadPanel.SetActive(active == squadPanel);
+        if (offseasonPanel != null) offseasonPanel.SetActive(active == offseasonPanel);
         quickPanel.SetActive(active == quickPanel);
         hud.SetActive(active == hud);
         resultPanel.SetActive(active == resultPanel);
@@ -863,7 +888,7 @@ public class Game : MonoBehaviour
         if (career == null) { ShowTitle(); return; }
         int next = career.Champion ? Mathf.Min(2, career.Tier + 1) : career.Tier;
         pending = career.NextSeason(next);
-        StartCareer();
+        ShowOffseason(StartCareer);
     }
 
     void CycleDifficulty()
@@ -1132,6 +1157,77 @@ public class Game : MonoBehaviour
         return note;
     }
 
+    // The off-season screen: a free rookie, a paid transfer, and club purchases, before the new season starts.
+    void ShowOffseason(System.Action next)
+    {
+        offseasonNext = next;
+        rookieSigned = false;
+        offerSigned = false;
+        rookies = new System.Collections.Generic.List<PlayerData>();
+        offers = new System.Collections.Generic.List<PlayerData>();
+        for (int i = 0; i < 3; i++)
+        {
+            rookies.Add(PlayerData.Create());
+            offers.Add(PlayerData.Create());
+        }
+        RefreshOffseason("Sign one rookie and, if you can afford it, one transfer. Then continue.");
+        SetOnly(offseasonPanel);
+    }
+
+    void RefreshOffseason(string message)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            PlayerData r = rookies[i];
+            PlayerData o = offers[i];
+            SetButtonText(rookieButtons[i], $"{r.Name} ({r.Total})");
+            SetButtonText(offerButtons[i], $"{o.Name} ({o.Total}) Rs {Tournament.OfferCost(o)}");
+            rookieButtons[i].interactable = !rookieSigned;
+            offerButtons[i].interactable = !offerSigned && pending.Money >= Tournament.OfferCost(o);
+        }
+        SetButtonText(physioButton, pending.HasPhysio ? "PHYSIO HIRED" : "HIRE PHYSIO (Rs 200)");
+        physioButton.interactable = !pending.HasPhysio;
+        SetButtonText(stadiumButton, pending.StadiumLevel >= 2 ? "STADIUM AT MAX" : $"STADIUM LEVEL {pending.StadiumLevel + 1} (Rs {Tournament.StadiumCost(pending.StadiumLevel)})");
+        stadiumButton.interactable = pending.StadiumLevel < 2;
+        offseasonText.text = message + "\n" + $"Money: Rs {pending.Money}";
+    }
+
+    static void SetButtonText(Button b, string text)
+    {
+        Text t = b.GetComponentInChildren<Text>();
+        t.text = text;
+        t.fontSize = 30;
+    }
+
+    void SignRookie(int i)
+    {
+        if (rookieSigned || pending == null) return;
+        rookieSigned = true;
+        RefreshOffseason(pending.SignRookie(rookies[i]));
+    }
+
+    void SignOffer(int i)
+    {
+        if (offerSigned || pending == null) return;
+        string message = pending.SignOffer(offers[i]);
+        if (message.StartsWith("Signed")) offerSigned = true;
+        RefreshOffseason(message);
+    }
+
+    void BuyPhysio() { if (pending != null) RefreshOffseason(pending.HirePhysio()); }
+    void BuyStadium() { if (pending != null) RefreshOffseason(pending.UpgradeStadium()); }
+
+    void ContinueFromOffseason()
+    {
+        System.Action next = offseasonNext;
+        offseasonNext = null;
+        offseasonPanel.SetActive(false);
+        next?.Invoke();
+    }
+
+    // Plain-language captain mood for the squad screen.
+    static string MoodName(int m) => m >= 2 ? "happy" : m >= 0 ? "fine" : m == -1 ? "unhappy" : "angry";
+
     void ShowQuickMenu()
     {
         SetOnly(quickPanel);
@@ -1250,6 +1346,7 @@ public class Game : MonoBehaviour
         if (career.Finished)
         {
             Records.AddSeason(career.Champion);
+            Records.AddSeasonLog(career.ArchiveLine());
             Board.RecordSeason(career.Wins);
             if (career.Champion)
             {
@@ -1321,6 +1418,7 @@ public class Game : MonoBehaviour
             ? $"Training points: {career.TrainingPoints}   (training applies to the captain)"
             : "No training points left. Win or play a match to earn more.";
         sb.AppendLine(points + $"   Money: Rs {career.Money}   Wages: Rs {career.WageBill} a match");
+        sb.AppendLine($"Captain mood: {MoodName(career.Squad[career.Captain].Mood)}   Chemistry: {career.Chemistry}   Fans: {career.FanMood}");
         if (squadNote != "") sb.AppendLine(squadNote);
         sb.AppendLine();
 

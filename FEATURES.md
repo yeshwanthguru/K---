@@ -254,3 +254,35 @@ Not verified: nothing has been compiled. The new screens, the slot button, the e
 Batch 4 notes: the coin toss adds one tap at the start of every career and quick match. Captain style and raid pace are on the MORE page of settings. The ankle hold button sits above the tackle button.
 
 Not verified: nothing has been compiled. The toss, the half-time talk, the night lighting (it depends on the scene's directional light), and the balance of the new rules (rival adaptation, stars, ankle hold odds) all need a check on a phone.
+
+## Batch 5 of the 100-feature list (items 101 to 125)
+
+- [x] 101. Transfer window: three paid offers each off-season, one signing (Rs 100 or more, by quality)
+- [x] 102. Contracts: one season at a time. Players renew for two seasons automatically; unhappy players leave. There are no negotiations.
+- [x] 103. Player mood (-2 to 2): up after wins, down after losses. An unhappy captain won't train; a happy one gets a bonus training point.
+- [x] 104. Coach trust: after wins it rises, after losses it falls, and the fixtures screen gives matching advice (advice only, nothing unlocks)
+- [ ] 105. Academy promotions with age and potential: skipped. The game has no age system.
+- [ ] 106. Season calendar with festival dates: skipped. The career has no dates or festival calendar to show.
+- [x] 107. Physio: Rs 200 to hire. Injuries heal two matches per match instead of one; costs Rs 20 a match.
+- [ ] 108. Sponsor renewal clauses: skipped. Sponsor deals are one-off, and a renewal clause needs a contract system.
+- [x] 109. Stadium upgrades: two levels (Rs 400, then Rs 800). Each level adds a quarter to home gate money.
+- [ ] 110. Recurring rival-captain storyline: skipped. Opponents are reshuffled each season, so there is no rival to carry over.
+- [x] 111. Retirement shows a legacy score (the retiring player's total stats)
+- [x] 112. Player of the Season: the captain is named on the season card. The captain is chosen, not picked by stats.
+- [x] 113. Dressing-room chemistry: the squad's average mood lifts morale after a match when it is at least 1
+- [x] 114. Budget line on the fixtures screen and season card: money in, wages, travel and purchases
+- [x] 115. Away league matches cost travel money and a little morale
+- [x] 116. Headlines: the last five results on the fixtures screen, with UPSET for beating the strongest teams
+- [x] 117. The league table header now states the ranking rule. The ranking itself was already points, then points difference, then team number; only the label is new.
+- [x] 118. Season archive: the last ten seasons are kept; the last five show on the records screen
+- [x] 119. Form: difficulty rises by up to 10% on a winning run and falls on a losing one
+- [x] 120. Already in place: records, trophies and prestige carry over between careers. No new work needed.
+- [x] 121. Rookie draft: three free rookies each off-season, one pick. This replaces the automatic academy recruit at the start of each season.
+- [ ] 122. Captaincy handover on retirement: skipped. Captains can't retire in this game; only bench veterans do.
+- [x] 123. Fan mood label (packed stands, happy crowd, lukewarm, sulking) on the fixtures screen and season card
+- [x] 124. Hidden talent: about one player in five. Scouts report it after three matches, and the player gets one extra point on the stat cap.
+- [x] 125. Early finish: three league wins before the league ends pays Rs 450 instead of Rs 300
+
+Batch 5 notes: the off-season screen appears before each new season and has a rookie draft, transfer window, physio and stadium. Old saves load, but players from old saves start with contract 0 and renew or leave at the next season change.
+
+Not verified: nothing has been compiled. The off-season screen layout, the budget and headline text, and the balance of the money numbers (transfer prices, physio, stadium, travel, early-finish bonus) need a check on a phone.
