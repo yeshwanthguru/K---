@@ -41,6 +41,8 @@ public class Match
     // Personal-best inputs for the record book (your raids only).
     public int BiggestRaid { get; private set; }
     public int MostTagsInRaid { get; private set; }
+    public int ChainTags => yourChainTags;
+    public int DefenceTackles => defenceTackles;
     public string Instruction { get; private set; } = "";
     public string LastEvent { get; private set; } = "";
     public float LaneInput { get; set; }
@@ -91,6 +93,7 @@ public class Match
     int theirRaidsStopped;
     int allOuts;
     int bonusPoints;
+    int defenceTackles;     // tackles your defence made, for the challenges
 
     public Match(PlayerData raiderData, PlayerData defenderData, string opponentName, float difficulty, int weakDefender = -1)
     {
@@ -397,6 +400,7 @@ public class Match
     void Caught(string reason)
     {
         if (holdLeft > 0f) return;
+        if (Phase == MatchPhase.TheirRaid) defenceTackles++;
         if (!revivalUsed && RaidTimeLeft > 0f)
         {
             revivalUsed = true;

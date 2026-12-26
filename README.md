@@ -16,6 +16,7 @@ Dialogue and UI are in English for now.
 - **Save and continue**: the career is saved after every match. CONTINUE on the title screen resumes it. Finishing the season clears the save.
 - **Endings**: four endings based on the season result: perfect season, champions, proud runner-up, or a long road home.
 - **COPY RESULT**: copies a one-line season summary to the clipboard so you can share it yourself. Nothing is posted automatically.
+- **Weekly challenge and festival cups**: one challenge a week, such as tagging 3 defenders in one raid. The Pongal Cup (January) and the Tamil New Year Cup (April) replace it on their dates. The title screen shows it, and completing it adds a tick.
 - **Quick match**: one match against a random team on Easy, Normal or Hard. Nothing is saved.
 - **Record book**: biggest raid, most tags in one raid, matches won, seasons and championships. Saved on the device.
 - **Match rules**:
@@ -80,13 +81,13 @@ For Google Play later, you will need a release keystore and the App Bundle (`.aa
 - Sounds are simple generated tones, not real recordings.
 - Starting a new career with PLAY replaces the saved one.
 - The rival captain has a name and lines in the briefing, but no separate storyline yet.
-- No Tamil language yet, and no commentary. No knockout bracket, festival cups, weekly challenges, state tiers, online play, or cosmetic shop yet.
+- No Tamil language yet, and no commentary. No knockout bracket, state tiers, online play, or cosmetic shop yet.
 - This code has not been compiled in Unity. If you get compile errors, paste them and the fix will follow.
 
 ## Next steps
 
 1. Compile and play one full season. Fix anything that breaks.
 2. Tune the numbers that matter most on a real phone: injury rate, village event costs, and the revival hold time.
-3. Add the knockout bracket, festival cups and weekly challenges.
+3. Add the knockout bracket and state tiers.
 4. Replace capsules with a simple kabaddi player model and animations.
 5. Add Tamil dialogue and commentary.

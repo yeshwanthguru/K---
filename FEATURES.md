@@ -51,8 +51,8 @@
 - [ ] Real player models and animation
 
 ## Tournaments and records
-- [ ] Festival cups (for example, a Pongal cup with a special challenge)
-- [ ] Weekly challenges
+- [x] Festival cups (Pongal Cup in January, Tamil New Year Cup in April; each replaces the weekly challenge on its dates)
+- [x] Weekly challenges (one per week, shown on the title screen; a career match that completes it gives +1 training point)
 - [ ] Knockout bracket after the league
 - [ ] State-wide tiers (village, district, state)
 - [x] Local record book (biggest raid, most tags in one raid, matches won, seasons and championships)
@@ -86,7 +86,7 @@ What the market shows, and what it means for us:
 - [ ] Offline season kept fully playable with no internet (a selling point we already have)
 
 ### Priority B: strong retention
-- [ ] Weekly live challenges and festival cups (for example, a Pongal challenge)
+- [x] Weekly live challenges and festival cups (date-based and local; no live server yet)
 - [x] Chain tags (done in the core match; see above)
 - [x] Super raids (3+ tags, +1 point) and mega raids (5+ tags, +2 points)
 - [x] Breath meter that drains during a raid, tied to the breath stat (shown as text: Breath [#####-----])

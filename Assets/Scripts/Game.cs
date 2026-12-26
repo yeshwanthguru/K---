@@ -27,6 +27,8 @@ public class Game : MonoBehaviour
     VillageEvent currentEvent;
     System.Action eventNext;
     string resultBody = "";
+    string challengeNote = "";
+    Text challengeLabel;
     Camera mainCam;
     float zoomLeft, zoomTotal, zoomAmount;
     float slowLeft;
@@ -215,6 +217,7 @@ public class Game : MonoBehaviour
         titlePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.85f)).gameObject;
         UIBuilder.Label(titlePanel.transform, "KABADDI", 140, Center, new Vector2(0, 260), new Vector2(1400, 220));
         UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
+        challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
         UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(0, -60), new Vector2(520, 150), CreateCareer);
         continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-300, -230), new Vector2(520, 150), ContinueCareer).gameObject;
         UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(300, -230), new Vector2(520, 150), ShowSettings);
@@ -436,6 +439,7 @@ public class Game : MonoBehaviour
         career = null;
         quickMode = false;
         continueButton.SetActive(SaveSystem.HasSave);
+        challengeLabel.text = Challenges.Describe();
         SetOnly(titlePanel);
     }
 
@@ -542,6 +546,7 @@ public class Game : MonoBehaviour
 
         if (quickMode)
         {
+            challengeNote = CheckChallenge(false);
             Records.AddMatch(match, match.YourScore > match.TheirScore);
             ShowReport(ShowTitle);
             return;
@@ -551,6 +556,7 @@ public class Game : MonoBehaviour
         string[] outro = Story.Outro(career, won, match.YourScore, match.TheirScore);
         career.RecordResult(won, match.YourScore, match.TheirScore);
         Records.AddMatch(match, won);
+        challengeNote = CheckChallenge(true);
 
         if (career.Finished)
         {
@@ -566,9 +572,18 @@ public class Game : MonoBehaviour
         }
     }
 
+    // A line for the report if this match completed today's challenge. A career match also gets a training point.
+    string CheckChallenge(bool careerMatch)
+    {
+        if (!Challenges.CompleteIfMet(match, out string title)) return "";
+        if (careerMatch) career.AddTraining(1);
+        return "\n\nCHALLENGE DONE: " + title + (careerMatch ? " (+1 training point)" : "");
+    }
+
     void ShowReport(System.Action next)
     {
-        reportText.text = match.ReportText();
+        reportText.text = match.ReportText() + challengeNote;
+        challengeNote = "";
         reportNext = next;
         SetOnly(reportPanel);
     }
