@@ -7,8 +7,20 @@ public static class SaveSystem
     const string BaseKey = "kabaddi_career";
     public const int Slots = 3;
 
-    // Save format version. 2 adds contracts and mood; older saves are migrated when loaded.
-    public const int CurrentVersion = 2;
+    // Save format version. 2 adds contracts and mood; 3 adds age and sponsor deals. Older saves are migrated on load.
+    public const int CurrentVersion = 3;
+
+    // Export codes start with this prefix when they carry the settings too. Older codes have no prefix and still import.
+    const string ExportPrefix = "KB2:";
+
+    // The settings that travel with an export code.
+    static readonly string[] SettingKeys =
+    {
+        "set_music", "set_sound", "set_vibe", "set_lowend", "set_difficulty", "set_lefthanded", "set_kit", "set_textsize",
+        "set_colorblind", "set_haptic", "set_subs", "set_shake", "set_camfollow", "set_pace", "set_captain",
+        "vol_music", "vol_fx", "set_reducemotion", "set_contrast", "set_tackleslow", "set_notips", "set_battery",
+        "set_spacing", "set_reminder",
+    };
 
     // The slot in use, 0 to Slots - 1. Slot 0 keeps the key used by earlier versions.
     public static int Slot
@@ -43,10 +55,7 @@ public static class SaveSystem
             c = Parse(PlayerPrefs.GetString(BackupKey, ""));
             if (c == null) return null;
         }
-        if (c.SaveVersion < CurrentVersion)
-        {
-            c.Migrate();
-        }
+        if (c.SaveVersion < CurrentVersion) c.Migrate();
         // Write back the good copy, so a restored backup or a migrated save is kept.
         PlayerPrefs.SetString(Key, JsonUtility.ToJson(c));
         PlayerPrefs.Save();
@@ -60,21 +69,35 @@ public static class SaveSystem
         PlayerPrefs.Save();
     }
 
-    // A text code for the current slot's career: Base64 of the save, safe to copy and paste.
+    // A text code for the current slot's career, with the settings: safe to copy and paste.
     public static string Export()
     {
         if (!HasSave) return "";
-        return System.Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(PlayerPrefs.GetString(Key)));
+        var prefs = new System.Text.StringBuilder();
+        foreach (string key in SettingKeys)
+            if (PlayerPrefs.HasKey(key)) prefs.Append(key).Append('=').Append(PlayerPrefs.GetInt(key)).Append(';');
+        return ExportPrefix + Encode(PlayerPrefs.GetString(Key)) + "." + Encode(prefs.ToString());
     }
 
-    // Reads a code made by Export. Returns null if the text is not a valid career.
+    // Reads a code made by Export. Returns null if the text is not a valid career. Settings in the code are applied too.
     public static Tournament Import(string code)
     {
         try
         {
-            string json = System.Text.Encoding.UTF8.GetString(System.Convert.FromBase64String(code.Trim()));
-            Tournament c = Parse(json);
-            if (c != null && c.SaveVersion < CurrentVersion) c.Migrate();
+            code = code.Trim();
+            string careerPart = code;
+            string prefsPart = "";
+            if (code.StartsWith(ExportPrefix))
+            {
+                string body = code.Substring(ExportPrefix.Length);
+                int dot = body.IndexOf('.');
+                careerPart = dot >= 0 ? body.Substring(0, dot) : body;
+                if (dot >= 0) prefsPart = Decode(body.Substring(dot + 1));
+            }
+            Tournament c = Parse(Decode(careerPart));
+            if (c == null) return null;
+            if (c.SaveVersion < CurrentVersion) c.Migrate();
+            ApplySettings(prefsPart);
             return c;
         }
         catch (System.Exception)
@@ -82,6 +105,24 @@ public static class SaveSystem
             return null;
         }
     }
+
+    // Applies "key=value;" pairs from an export code. Unknown keys are ignored.
+    static void ApplySettings(string prefs)
+    {
+        if (string.IsNullOrEmpty(prefs)) return;
+        foreach (string pair in prefs.Split(';'))
+        {
+            int eq = pair.IndexOf('=');
+            if (eq <= 0) continue;
+            string key = pair.Substring(0, eq);
+            if (System.Array.IndexOf(SettingKeys, key) < 0) continue;
+            if (int.TryParse(pair.Substring(eq + 1), out int value)) PlayerPrefs.SetInt(key, value);
+        }
+        PlayerPrefs.Save();
+    }
+
+    static string Encode(string text) => System.Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+    static string Decode(string text) => System.Text.Encoding.UTF8.GetString(System.Convert.FromBase64String(text));
 
     // Reads a career from JSON. Returns null for damaged or empty text.
     static Tournament Parse(string json)

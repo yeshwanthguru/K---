@@ -89,6 +89,9 @@ public class Tournament
     [SerializeField] bool goalDecided;
     [SerializeField] string goalNote = "";
     [SerializeField] int sponsorPay;      // paid if the next match is won, then the deal lapses
+    [SerializeField] int sponsorValue;    // the deal's value, used to set the renewal
+    [SerializeField] int sponsorSeasonsLeft; // seasons the deal can still renew for
+    [SerializeField] string rivalCaptain = ""; // the rival captain's name, carried over between seasons
     [SerializeField] bool mentorUsed;     // one retire-and-mentor per season
     [SerializeField] bool physio;         // a physio is on staff: injuries heal faster, costs Rs 20 a match
     [SerializeField] int stadiumLevel;    // 0 to 2: bigger home gates
@@ -140,6 +143,7 @@ public class Tournament
     {
         foreach (PlayerData p in squad)
             if (p.Contract <= 0) p.Contract = 2;
+            if (p.Age <= 0) p.Age = 24; // saves from before ages existed
         saveVersion = SaveSystem.CurrentVersion;
     }
     public int Losses => losses;
@@ -196,7 +200,13 @@ public class Tournament
     public void AddMorale(int amount) => morale = Mathf.Clamp(morale + amount, 0, 100);
     public void AddTraining(int amount) => trainingPoints += amount;
     public void AddFans(int amount) => fans = Mathf.Clamp(fans + amount, 0, 100);
-    public void SetSponsor(int amount) { if (amount > 0) sponsorPay = amount; }
+    public void SetSponsor(int amount)
+    {
+        if (amount <= 0) return;
+        sponsorPay = amount;
+        sponsorValue = amount;
+        sponsorSeasonsLeft = 2; // a sponsor deal lasts two seasons, then it can renew
+    }
 
     // Higher morale makes the opposition tackle less often, lower morale makes them tackle more.
     public float MoraleFactor => 1.2f - 0.4f * morale / 100f;
@@ -394,11 +404,17 @@ public class Tournament
         next.stadiumLevel = stadiumLevel;
         next.coachTrust = coachTrust;
 
+        // Rivalry: the strongest opponent keeps the same captain name from season to season.
+        string rival = rivalCaptain != "" ? rivalCaptain : opponents[opponents.Count - 1].Captain;
+        next.rivalCaptain = rival;
+        next.opponents[next.opponents.Count - 1].Captain = rival;
+
         // Contracts: one season is up. Unhappy players leave; the rest renew for two seasons.
         var news = new System.Text.StringBuilder();
         for (int i = 0; i < next.squad.Count; i++)
         {
             PlayerData p = next.squad[i];
+            p.Age++;
             p.Contract--;
             if (p.Contract > 0) continue;
             if (p.Mood < 0)
@@ -410,6 +426,31 @@ public class Tournament
             {
                 p.Contract = 2;
                 news.Append($"{p.Name} renews for two seasons. ");
+            }
+        }
+        // Sponsor: with fans at 50 or more, the sponsor renews at a 20 per cent rise (up to Rs 600). Otherwise it leaves.
+        if (sponsorSeasonsLeft > 0)
+        {
+            if (fans >= 50)
+            {
+                next.sponsorValue = Mathf.Min(600, sponsorValue * 6 / 5);
+                next.sponsorSeasonsLeft = sponsorSeasonsLeft - 1;
+                next.sponsorPay = next.sponsorValue;
+                news.Append($"The sponsor renews at Rs {next.sponsorValue}. ");
+            }
+            else news.Append("The sponsor leaves: the fans are not behind the team. ");
+        }
+
+        // Captaincy handover: a captain aged 33 or more hands the armband to the best other starter.
+        if (next.squad[next.captain].Age >= 33)
+        {
+            int best = -1;
+            for (int i = 0; i < Starters; i++)
+                if (i != next.captain && (best < 0 || next.squad[i].Total > next.squad[best].Total)) best = i;
+            if (best >= 0)
+            {
+                news.Append($"{next.squad[next.captain].Name} hands the captaincy to {next.squad[best].Name}. ");
+                next.captain = best;
             }
         }
         next.lastNews = news.Length > 0 ? news.ToString().Trim() : "No contract changes.";

@@ -24,8 +24,10 @@ public class PlayerData
     public int Mood;     // -2 to 2: up after wins, down after losses. Unhappy captains won't train.
     public int Contract; // seasons left on the contract
     public bool Talent;  // hidden until scouts report it after three matches; adds one to the stat cap
+    public int Age;      // years old: veterans of 33 or more hand over the captaincy
+    public int Potential; // 1 to 5: a hidden growth ceiling; 4 or more adds one to the stat cap
     // The stat cap rises by one after every five training points, up to two.
-    public int Cap => MaxStat + Mathf.Min(2, Trained / 5) + (Talent ? 1 : 0);
+    public int Cap => MaxStat + Mathf.Min(2, Trained / 5) + (Talent ? 1 : 0) + (Potential >= 4 ? 1 : 0);
     public int Total => Speed + Breath + Strength + Raid + Defence;
 
     public static string StyleName(int s) => s == 1 ? "QUICK" : s == 2 ? "POWER" : "BALANCED";
@@ -54,7 +56,9 @@ public class PlayerData
             Raid = Random.Range(3, 8),
             Defence = Random.Range(3, 8),
             Contract = Random.Range(1, 4),
-            Talent = Random.value < 0.2f
+            Talent = Random.value < 0.2f,
+            Age = Random.Range(18, 33),
+            Potential = Random.Range(1, 6)
         };
     }
 

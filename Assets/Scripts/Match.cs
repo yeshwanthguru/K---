@@ -311,7 +311,7 @@ public class Match
             return;
         }
         float chance = humanTackleChance * FormationTackle * (timeoutBoost ? 1.2f : 1f);
-        if (Random.value < chance)
+        if (MatchRandom.value < chance)
         {
             humanTackleChance = Mathf.Max(humanTackleBase * 0.7f, humanTackleChance - 0.03f); // tired after each catch
             missStreak = 0;
@@ -334,7 +334,7 @@ public class Match
             return;
         }
         float chance = Mathf.Clamp01(humanTackleChance * FormationTackle * 1.5f);
-        if (Random.value < chance)
+        if (MatchRandom.value < chance)
         {
             ankleSuccess = true;
             missStreak = 0;
@@ -425,7 +425,7 @@ public class Match
     {
         if (!tossOpen) return false;
         tossOpen = false;
-        bool result = Random.value < 0.5f;
+        bool result = MatchRandom.value < 0.5f;
         bool won = heads == result;
         startsWithTheirRaid = !won;
         LastEvent = $"It was {(result ? "heads" : "tails")}. " + (won ? "You won the toss: you raid first." : "They won the toss: you defend first.");
@@ -721,7 +721,7 @@ public class Match
         {
             foreach (Player d in defenders)
             {
-                if (!d.Out && InContact(raider, d, tagRange) && Random.value < AiTagChancePerSecond * (adaptThisRaid ? 1.5f : 1f) * dt)
+                if (!d.Out && InContact(raider, d, tagRange) && MatchRandom.value < AiTagChancePerSecond * (adaptThisRaid ? 1.5f : 1f) * dt)
                     TagDefender(d);
             }
         }
@@ -737,7 +737,7 @@ public class Match
             if (!raiderIsHuman) rate *= FormationTackle;
             if (raiderIsHuman) rate *= raidPlan == 1 ? 1.15f : raidPlan == 2 ? 0.85f : 1f;
             if (raiderIsHuman && rivalTight) rate *= 1.2f;
-            if (InContact(raider, d, TackleRange) && Random.value < rate * dt)
+            if (InContact(raider, d, TackleRange) && MatchRandom.value < rate * dt)
             {
                 Caught("Tackled!");
                 return;

@@ -100,6 +100,7 @@ public class Game : MonoBehaviour
         sfx.StartMusic();
         BuildUI();
         ApplyContrast();
+        ApplySpacing();
         lastTextScale = Settings.TextScale;
         ShowTitle();
     }
@@ -108,6 +109,8 @@ public class Game : MonoBehaviour
     {
         UpdateShake();
         UpdateFrameRate();
+        if (splashPanel != null && splashPanel.activeSelf && (Input.GetMouseButtonDown(0) || (splashLeft -= Time.unscaledDeltaTime) <= 0f)) splashPanel.SetActive(false);
+        UpdatePop();
         Confetti.Tick(Time.unscaledDeltaTime);
         if (scoreText != null) scoreText.transform.localScale = Vector3.one * (1f + 0.3f * scorePunch);
         if (scorePunch > 0f) scorePunch = Mathf.Max(0f, scorePunch - Time.unscaledDeltaTime * 3f);
@@ -330,13 +333,14 @@ public class Game : MonoBehaviour
         challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
         statsLabel = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -515), new Vector2(1600, 40));
         tipText = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -440), new Vector2(1600, 40));
+        BuildTrophy(titlePanel.transform);
         slotButton = UIBuilder.MenuButton(titlePanel.transform, "SLOT", new Vector2(0, 0), new Vector2(460, 110), CycleSlot);
         var slotRect = (RectTransform)slotButton.transform;
         slotRect.anchorMin = new Vector2(1f, 1f);
         slotRect.anchorMax = new Vector2(1f, 1f);
         slotRect.anchoredPosition = new Vector2(-260, -100);
-        UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(-300, -60), new Vector2(420, 150), CreateCareer);
-        UIBuilder.MenuButton(titlePanel.transform, "GAUNTLET", new Vector2(300, -60), new Vector2(420, 150), StartGauntlet);
+        UIBuilder.MenuButton(titlePanel.transform, Strings.T("play"), new Vector2(-300, -60), new Vector2(420, 150), CreateCareer);
+        UIBuilder.MenuButton(titlePanel.transform, Strings.T("gauntlet"), new Vector2(300, -60), new Vector2(420, 150), StartGauntlet);
         continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-560, -230), new Vector2(420, 150), ContinueCareer).gameObject;
         UIBuilder.MenuButton(titlePanel.transform, "BOARD", new Vector2(0, -230), new Vector2(420, 150), ShowBoard);
         UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(560, -230), new Vector2(420, 150), ShowSettings);
@@ -485,14 +489,28 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(settingsPage3.transform, "BUG REPORT", new Vector2(-600, -300), new Vector2(460, 130), CopyBugReport);
         UIBuilder.MenuButton(settingsPage3.transform, "STATS CSV", new Vector2(600, -300), new Vector2(460, 130), ExportStatsCsv);
         UIBuilder.MenuButton(settingsPage3.transform, "ERASE ALL DATA", new Vector2(-600, -430), new Vector2(460, 130), EraseAllData);
+        UIBuilder.MenuButton(settingsPage3.transform, "LINE SPACING", new Vector2(0, -430), new Vector2(460, 130), () => ToggleSetting(20));
+        UIBuilder.MenuButton(settingsPage3.transform, "FESTIVAL REMINDER", new Vector2(600, -430), new Vector2(460, 130), () => ToggleSetting(21));
         UIBuilder.MenuButton(settingsPage3.transform, "BACK", new Vector2(600, -170), new Vector2(460, 130), ShowSettingsPage2);
         settingsPage3.SetActive(false);
 
         creditsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
         UIBuilder.Label(creditsPanel.transform, "Credits", 70, Center, new Vector2(0, 400), new Vector2(1400, 120));
         UIBuilder.Label(creditsPanel.transform, "Kabaddi: Tamil Nadu Cup\n" + "All code, sound effects and music are original, generated in code.\n" + "No licensed music, real players, kits, emblems or 3D models are used.\n" + "Teams, players and kits are fictional.\n" + "No ads, no tracking, no internet use. Works offline.\n" + "All saves and records stay on this phone. Nothing is sent anywhere.", 34, Center, new Vector2(0, 80), new Vector2(1600, 420));
-        UIBuilder.MenuButton(creditsPanel.transform, "BACK", new Vector2(0, -330), new Vector2(460, 130), ShowSettingsPage3);
+        UIBuilder.MenuButton(creditsPanel.transform, "GLOSSARY", new Vector2(-300, -330), new Vector2(460, 130), ShowGlossary);
+        UIBuilder.MenuButton(creditsPanel.transform, "BACK", new Vector2(300, -330), new Vector2(460, 130), ShowSettingsPage3);
         creditsPanel.SetActive(false);
+
+        glossaryPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        UIBuilder.Label(glossaryPanel.transform, "Glossary and guides", 60, Center, new Vector2(0, 460), new Vector2(1400, 100));
+        UIBuilder.Label(glossaryPanel.transform, Glossary.Text(), 26, Center, new Vector2(0, 40), new Vector2(1700, 760));
+        UIBuilder.MenuButton(glossaryPanel.transform, "BACK", new Vector2(0, -430), new Vector2(460, 130), ShowCredits);
+        glossaryPanel.SetActive(false);
+
+        // Splash: a text logo for a moment at launch. Tap to skip.
+        splashPanel = UIBuilder.Panel(canvas, new Color(0.05f, 0.1f, 0.2f, 1f)).gameObject;
+        UIBuilder.Label(splashPanel.transform, "KABADDI", 140, Center, new Vector2(0, 80), new Vector2(1400, 220));
+        UIBuilder.Label(splashPanel.transform, "Tamil Nadu Cup", 56, Center, new Vector2(0, -60), new Vector2(1400, 100));
 
         resultPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         resultText = UIBuilder.Label(resultPanel.transform, "", 34, Center, new Vector2(0, 170), new Vector2(1600, 460));
@@ -602,7 +620,11 @@ public class Game : MonoBehaviour
         if (settingsPage2 != null) settingsPage2.SetActive(active == settingsPage2);
         if (settingsPage3 != null) settingsPage3.SetActive(active == settingsPage3);
         if (creditsPanel != null) creditsPanel.SetActive(active == creditsPanel);
+        if (glossaryPanel != null) glossaryPanel.SetActive(active == glossaryPanel);
         if (confirmPanel != null && active != confirmPanel && active != hud) confirmPanel.SetActive(false);
+
+        // Menus pop in: each new screen starts a little small and grows to full size. Off in reduced motion, and never for the match HUD.
+        if (active != null && active != hud && !Settings.ReduceMotion) { popTarget = active.transform; popLeft = 0.18f; }
 
         // The screen stays on only during a match, so menus still let the phone sleep.
         Screen.sleepTimeout = active == hud ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
@@ -641,6 +663,8 @@ public class Game : MonoBehaviour
             case 17: Settings.TackleSlow = !Settings.TackleSlow; break;
             case 18: Settings.SkipTips = !Settings.SkipTips; break;
             case 19: Settings.BatterySaver = !Settings.BatterySaver; Application.targetFrameRate = FrameRate(); break;
+            case 20: Settings.LineSpacing = !Settings.LineSpacing; ApplySpacing(); break;
+            case 21: Settings.FestivalReminder = !Settings.FestivalReminder; break;
         }
         sfx?.ApplySettings();
         RescaleText();
@@ -667,6 +691,59 @@ public class Game : MonoBehaviour
     }
 
     void ShowCredits() => SetOnly(creditsPanel);
+
+    void ShowGlossary() => SetOnly(glossaryPanel);
+
+    // Advances the menu pop-in: the screen grows from 96 to 100 per cent over 0.18 seconds.
+    void UpdatePop()
+    {
+        if (popTarget == null) return;
+        popLeft = Mathf.Max(0f, popLeft - Time.unscaledDeltaTime);
+        popTarget.localScale = Vector3.one * Mathf.Lerp(0.96f, 1f, 1f - popLeft / 0.18f);
+        if (popLeft <= 0f) popTarget = null;
+    }
+
+    // Line spacing for everyone who needs it: more room between lines.
+    void ApplySpacing()
+    {
+        foreach (Text t in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            t.lineSpacing = Settings.LineSpacing ? 1.4f : 1f;
+    }
+
+    // A simple trophy drawn from UI blocks, on the title screen.
+    void BuildTrophy(Transform parent)
+    {
+        Color gold = new Color(0.95f, 0.75f, 0.2f);
+        RectTransform t = UIBuilder.Rect(parent, new Vector2(0.5f, 0.5f), new Vector2(660, 150), new Vector2(200, 300));
+        TrophyBlock(t, new Vector2(0, -130), new Vector2(150, 26), gold); // base
+        TrophyBlock(t, new Vector2(0, -85), new Vector2(26, 70), gold);   // stem
+        TrophyBlock(t, new Vector2(0, 0), new Vector2(130, 110), gold);   // cup
+        TrophyBlock(t, new Vector2(-78, 10), new Vector2(34, 60), gold);  // left handle
+        TrophyBlock(t, new Vector2(78, 10), new Vector2(34, 60), gold);   // right handle
+    }
+
+    void TrophyBlock(Transform parent, Vector2 pos, Vector2 size, Color c)
+    {
+        RectTransform rt = UIBuilder.Rect(parent, new Vector2(0.5f, 0.5f), pos, size);
+        rt.gameObject.AddComponent<Image>().color = c;
+    }
+
+    // Each match gets its own random source, seeded from a code shown on the pause menu.
+    void SeedMatch()
+    {
+        matchSeed = Random.Range(100000, 999999);
+        MatchRandom.Seed(matchSeed);
+    }
+
+    static string SeedCode(int seed) => "KB-" + seed.ToString("X");
+
+    // A rookie from the draft is young (17 to 19). Potential is rolled by PlayerData.Create.
+    PlayerData YoungPlayer()
+    {
+        PlayerData p = PlayerData.Create();
+        p.Age = Random.Range(17, 20);
+        return p;
+    }
 
     // Frame rate: 30 for low-end, battery saver, or a phone that could not hold 40 frames a second.
     int FrameRate() => Settings.LowEnd || Settings.BatterySaver || autoLowFps ? 30 : 60;
@@ -813,6 +890,11 @@ public class Game : MonoBehaviour
     GameObject settingsPage3, creditsPanel;
     Text settingsText3, pauseNote, tipText;
     bool eraseArmed, autoLowFps;   // ERASE ALL DATA is two taps; autoLowFps drops to 30 on a slow phone
+    GameObject splashPanel, glossaryPanel;
+    float splashLeft = 1.8f;
+    Transform popTarget;
+    float popLeft;
+    int matchSeed;
     float fpsTime;
     int fpsFrames;
     readonly System.Collections.Generic.Dictionary<Text, Color> savedTextColours = new System.Collections.Generic.Dictionary<Text, Color>();
@@ -966,6 +1048,7 @@ public class Game : MonoBehaviour
     {
         if (match == null || matchEnded) return;
         paused = !paused;
+        if (paused && pauseNote != null) pauseNote.text = "Match code: " + SeedCode(matchSeed) + "  (same opponent and random events)";
         pausePanel.SetActive(paused);
         Time.timeScale = paused ? 0f : (slowLeft > 0f ? 0.4f : 1f);
     }
@@ -1003,6 +1086,7 @@ public class Game : MonoBehaviour
         nextBench = 0;
 
         match?.Dispose();
+        SeedMatch();
         match = new Match(PlayerData.Create(), PlayerData.Create(), "Drill", 0.6f, -1, Drills.Raids);
         match.SetDummy(dummyOn);
         ApplyLighting(false);
@@ -1051,6 +1135,7 @@ public class Game : MonoBehaviour
         float difficulty = Mathf.Min(1.4f, 0.5f + 0.1f * gauntletRound) * Settings.DifficultyFactor;
 
         match?.Dispose();
+        SeedMatch();
         match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty);
         match.OnEvent = OnMatchEvent;
         sfx.StartCrowd();
@@ -1214,7 +1299,7 @@ public class Game : MonoBehaviour
         continueButton.SetActive(SaveSystem.HasSave);
         slotButton.GetComponentInChildren<Text>().text = $"SLOT {SaveSystem.Slot + 1}: " + (SaveSystem.HasSave ? "SAVED" : "EMPTY");
         if (confirmPanel != null) confirmPanel.SetActive(false);
-        challengeLabel.text = Challenges.Describe();
+        challengeLabel.text = Challenges.Describe() + Festivals.ReminderLine(System.DateTime.Now);
         statsLabel.text = Streak.Text() + "     " + Records.LifetimeText();
         SetOnly(titlePanel);
     }
@@ -1273,6 +1358,7 @@ public class Game : MonoBehaviour
         Time.timeScale = 1f;
         bench = career.FitBench();
         nextBench = 0;
+        SeedMatch();
         match = new Match(career.RaiderForMatch, career.Defender, career.CurrentOpponent.Name, career.Difficulty * career.MoraleFactor * Settings.DifficultyFactor,
             Scouting.WeakIndex(career.CurrentOpponent));
         match.OnEvent = OnMatchEvent;
@@ -1352,7 +1438,7 @@ public class Game : MonoBehaviour
         offers = new System.Collections.Generic.List<PlayerData>();
         for (int i = 0; i < 3; i++)
         {
-            rookies.Add(PlayerData.Create());
+            rookies.Add(YoungPlayer());
             offers.Add(PlayerData.Create());
         }
         RefreshOffseason("Sign one rookie and, if you can afford it, one transfer. Then continue.");
@@ -1365,7 +1451,7 @@ public class Game : MonoBehaviour
         {
             PlayerData r = rookies[i];
             PlayerData o = offers[i];
-            SetButtonText(rookieButtons[i], $"{r.Name} ({r.Total})");
+            SetButtonText(rookieButtons[i], $"{r.Name} ({r.Total}, age {r.Age}, potential {r.Potential})");
             SetButtonText(offerButtons[i], $"{o.Name} ({o.Total}) Rs {Tournament.OfferCost(o)}");
             rookieButtons[i].interactable = !rookieSigned;
             offerButtons[i].interactable = !offerSigned && pending.Money >= Tournament.OfferCost(o);
@@ -1440,6 +1526,7 @@ public class Game : MonoBehaviour
         Team opponent = Team.Create(quickOpponentCity, 3);
 
         match?.Dispose();
+        SeedMatch();
         match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty, -1, kind == 0 ? 6 : 999);
         match.SetSurvival(kind == 2 ? 5 : 0);
         match.SetCaptainStyle(Settings.CaptainFiery);
@@ -1544,7 +1631,7 @@ public class Game : MonoBehaviour
                 if (career.Tier == 2) Records.AddPrestige();
             }
             SaveSystem.Delete();
-            ShowStory(outro, ShowResult);
+            ShowStory(outro, () => ShowStory(Recap.Lines(career), ShowResult));
         }
         else
         {
@@ -1579,7 +1666,7 @@ public class Game : MonoBehaviour
 
     void ShowFixtures(System.Action next)
     {
-        fixturesText.text = Challenges.Describe() + "\n" + career.FixturesText();
+        fixturesText.text = Challenges.Describe() + "\n" + Festivals.Countdown(System.DateTime.Now) + "\n" + career.FixturesText();
         fixturesNext = next;
         SetOnly(fixturesPanel);
     }
@@ -1618,7 +1705,7 @@ public class Game : MonoBehaviour
             string captainTag = i == career.Captain ? "  [CAPTAIN]" : "";
             string subTag = p != regular ? "  [SUB for injured]" : "";
             string injuryTag = regular.Injured ? "  [INJURED]" : "";
-            sb.AppendLine($"{p.Name}{captainTag}{subTag}{injuryTag}   {p.Role}");
+            sb.AppendLine($"{p.Name}{captainTag}{subTag}{injuryTag}   {p.Role}   age {p.Age}");
             sb.AppendLine($"SPD {p.Speed}   BRE {p.Breath}   STR {p.Strength}   RAI {p.Raid}   DEF {p.Defence}");
         }
         squadText.text = sb.ToString();

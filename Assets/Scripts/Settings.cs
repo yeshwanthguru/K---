@@ -128,11 +128,14 @@ public static class Settings
     public static bool SkipTips { get => GetFlag("set_notips", false); set => SetFlag("set_notips", value); }
     // Battery saver: 30 frames a second, and no crowd claps or confetti.
     public static bool BatterySaver { get => GetFlag("set_battery", false); set => SetFlag("set_battery", value); }
+    // Line spacing: more room between lines, for easier reading. Festival reminder: a title-screen line in the week before a festival.
+    public static bool LineSpacing { get => GetFlag("set_spacing", false); set => SetFlag("set_spacing", value); }
+    public static bool FestivalReminder { get => GetFlag("set_reminder", false); set => SetFlag("set_reminder", value); }
 
     public static string ExtraSummary =>
         $"Reduced motion {OnOff(ReduceMotion)}   High contrast {OnOff(HighContrast)}\n" +
         $"Tackle slow-motion {OnOff(TackleSlow)}   Tips {(SkipTips ? "OFF" : "ON")}\n" +
-        $"Battery saver {OnOff(BatterySaver)}";
+        $"Battery saver {OnOff(BatterySaver)}   Line spacing {OnOff(LineSpacing)}   Festival reminder {OnOff(FestivalReminder)}";
 
     static string OnOff(bool b) => b ? "ON" : "OFF";
 

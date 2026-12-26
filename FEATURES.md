@@ -349,3 +349,35 @@ Not verified: nothing has been compiled. The high-contrast text colour, the scor
 Batch 7 notes: 14 items built, 3 of them partial (158, 167, 169). 11 skipped, each with its reason above. 166 was already in place.
 
 Not verified: nothing has been compiled. The save backup and migration, the frame-rate drop, the erase flow, the gamepad stick, the CSV file, and the bug-report clipboard all need a check on a phone. Run tools/check-budget.sh on the laptop before each build.
+## Skipped items, built later
+
+- [x] 105. Academy players with age and potential: rookies are 17 to 19, others 18 to 32. Age goes up each season. Potential (1 to 5) adds one to the stat cap at 4 or more. Shown on the squad and draft screens. Potential is a cap bonus only; it does not change growth yet.
+- [x] 106. Festival calendar: the fixtures screen shows the next festival and how many days away it is (Pongal Cup, Tamil New Year Cup; fixed dates only, no lunar festivals)
+- [x] 108. Sponsor renewal: a sponsor deal lasts two seasons. With fans at 50 or more, it renews at a 20 per cent rise (up to Rs 600). Otherwise it leaves.
+- [x] 110. Recurring rival captain (partial): the strongest opponent keeps the same captain name every season. The rivalry itself is not tracked across matches.
+- [x] 122. Captaincy handover: a captain aged 33 or more hands the armband to the best other starter at the season change, with a news line.
+- [ ] 128. Dyslexia-friendly font: still not built, since it needs a font file. Partial instead: LINE SPACING (accessibility page) adds room between lines.
+- [x] 132. Menu transitions: each menu grows from 96 to 100 per cent over 0.18 seconds (off in reduced motion)
+- [ ] 133. Stadium banners with team names: not built this round.
+- [ ] 134. Camera replay of big tackles: not built. A replay needs the match to be recorded, which the game does not do yet.
+- [ ] 135. Layered adaptive music: not built this round.
+- [x] 141. Splash logo: a text logo ("KABADDI, Tamil Nadu Cup") for 1.8 seconds at launch; tap to skip. No artwork.
+- [x] 142. App icon PNGs: placeholder icons (navy square, orange disc, white K) at 48, 72, 96, 144, 192 and 512 pixels, in Assets/Icons. Made by tools/make_icons.py. Replace with real art before release.
+- [ ] 144. Light theme: not built this round.
+- [x] 145. Trophy on the title screen: drawn from UI blocks
+- [ ] 146. Name badges on the court: not built this round.
+- [ ] 149. Weather visuals per court: not built this round.
+- [x] 154. Settings in the export code: new export codes carry the settings too. Old codes still import.
+- [x] 156. Confetti pool: cubes are reused, not rebuilt on each cup win
+- [x] 159. Seeded matches: each match uses its own random source, seeded from a code. The same code gives the same opponent behaviour and random events. Your own taps still decide the result, so the code is not a full replay.
+- [x] 160. Share a match code (partial): the pause menu shows the match code. Entering a code to replay a match is not built.
+- [x] 163. Season recap: five slides after the season ends (result, captain, latest headline, crowd and money)
+- [x] 164. String table (partial): Strings.cs holds a few menu labels, used on the title screen. The rest of the text is still inline. Tamil is still on hold.
+- [ ] 165. Tamil font fallback: not built. Tamil is on hold.
+- [x] 170. Glossary: a glossary and guides screen, from the credits page
+- [x] 174. Festival reminder (in-app only): an opt-in line on the title screen in the week before a festival. An Android notification needs a plugin, which is not in the project.
+- [x] 175. Mechanic guides (partial): short guides in the glossary. The full tutorial can still be replayed from Settings; there is no per-mechanic replay.
+
+Skipped items: still not built are 133, 134, 135, 144, 146, 149 and 151 (mid-match save: needs the full match state saved), and 165 (Tamil, on hold).
+
+Not verified: nothing has been compiled. The new screens and labels, the export code with settings, the seeded match, the sponsor and captaincy changes, and the splash and menu pop-in need a check on a phone.
