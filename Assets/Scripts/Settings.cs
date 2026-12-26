@@ -28,6 +28,23 @@ public static class Settings
         set { PlayerPrefs.SetInt("set_lowend", value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
+    // Career and gauntlet difficulty: 0 Easy, 1 Normal, 2 Hard. Applies to the next match.
+    public static int Difficulty
+    {
+        get => PlayerPrefs.GetInt("set_difficulty", 1);
+        set { PlayerPrefs.SetInt("set_difficulty", value); PlayerPrefs.Save(); }
+    }
+
+    public static float DifficultyFactor => Difficulty == 0 ? 0.8f : Difficulty == 2 ? 1.25f : 1f;
+    public static string DifficultyName => Difficulty == 0 ? "EASY" : Difficulty == 2 ? "HARD" : "NORMAL";
+
+    // Moves the TAG, TACKLE, FEINT and raid lane buttons to the other side of the screen.
+    public static bool LeftHanded
+    {
+        get => PlayerPrefs.GetInt("set_lefthanded", 0) == 1;
+        set { PlayerPrefs.SetInt("set_lefthanded", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
     public static string Summary =>
         $"Music: {(Music ? "ON" : "OFF")}     Sound: {(Sound ? "ON" : "OFF")}     Vibration: {(Vibration ? "ON" : "OFF")}\n" +
         $"Low-end mode (30 fps): {(LowEnd ? "ON" : "OFF")}";

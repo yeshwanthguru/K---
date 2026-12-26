@@ -30,7 +30,7 @@ public class VillageEvent
     // A random event for the gap between two matches.
     public static VillageEvent Pick()
     {
-        switch (Random.Range(0, 4))
+        switch (Random.Range(0, 7))
         {
             case 0:
                 return Make("A sponsor visits",
@@ -47,6 +47,21 @@ public class VillageEvent
                     "A rival manager offers money if your captain plays a friendly for his team.",
                     "Take the money (+Rs 500, -15 morale)", "The money is useful, but the squad feels sold out.", 500, -15, 0,
                     "Refuse (+5 morale)", "You tell him your captain plays for the village. The squad is proud.", 0, 5, 0);
+            case 4:
+                return Make("Team talk",
+                    "The captain wants a word with the squad before the next match.",
+                    "Give the captain the floor (+8 morale)", "The speech goes around the village. The squad stands taller.", 0, 8, 0,
+                    "Keep it quiet (-3 morale)", "Nobody says much. The silence sits heavy.", 0, -3, 0);
+            case 5:
+                return Make("Coach's review",
+                    "The coach goes through the last match tape with the squad.",
+                    "Hard drills (+1 training point, -5 morale)", "Long hours. Sore muscles, sharper minds.", 0, -5, 1,
+                    "Stick to the old plan (+5 morale)", "The squad likes the familiar routine.", 0, 5, 0);
+            case 6:
+                return Make("A rival's taunt",
+                    "A rival captain tells a reporter the village team will not last the season.",
+                    "Answer on the court (+3 morale, -Rs 100)", "A quiet answer, and a point to prove.", -100, 3, 0,
+                    "Ignore the press (+2 morale)", "You do not feed the rumour. The squad relaxes.", 0, 2, 0);
             default:
                 return Make("Dawn training",
                     "The old coaches invite you to train at sunrise on the riverbank.",

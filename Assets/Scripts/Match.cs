@@ -266,6 +266,17 @@ public class Match
 
     public DefenceFormation Formation => formation;
 
+    public int RaidPoints => yourRaidPoints;
+
+    // Where your four defenders stand for a formation: their Z positions.
+    public float[] FormationZs(DefenceFormation f)
+    {
+        float spacing = f == DefenceFormation.Wide ? 2.6f : f == DefenceFormation.Tight ? 1.5f : 2f;
+        var zs = new float[4];
+        for (int i = 0; i < 4; i++) zs[i] = (i - 1.5f) * spacing;
+        return zs;
+    }
+
     // Spacing between your defenders on the line.
     float FormationSpacing =>
         formation == DefenceFormation.Wide ? 2.6f : formation == DefenceFormation.Tight ? 1.5f : 2f;

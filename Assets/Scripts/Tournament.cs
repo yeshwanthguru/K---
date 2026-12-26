@@ -81,12 +81,14 @@ public class Tournament
     [SerializeField] bool champion;
     [SerializeField] int money = 1000; // rupees; village events raise or lower it
     [SerializeField] string lastNews = "";
+    [SerializeField] int tier; // 0 village cup, 1 district cup, 2 state cup
 
     public Tournament() { } // needed by JsonUtility
 
-    public Tournament(string playerName, string village, string homeCity)
+    public Tournament(string playerName, string village, string homeCity, int tier = 0)
     {
         this.playerName = playerName;
+        this.tier = tier;
         this.village = village;
         home = Team.Create(homeCity, 3);
 
@@ -140,6 +142,34 @@ public class Tournament
     }
 
     public PlayerData Raider => Lineup()[captain];
+    public PlayerData RaiderForMatch => Raider.Boosted();
+
+    public int Tier => tier;
+    public string TierName => tier == 0 ? "Village cup" : tier == 1 ? "District cup" : "State cup";
+
+    // Career matches earn XP for the raider. Returns a note if the raider levelled up.
+    public string AddRaiderXp(int amount)
+    {
+        PlayerData r = Raider;
+        int before = r.Level;
+        r.Xp += amount;
+        if (r.Level <= before) return "";
+        bool perk = Mathf.Min(2, (r.Level - 1) / 3) > Mathf.Min(2, (before - 1) / 3);
+        return $"\n\n{r.Name} reached level {r.Level}!" + (perk ? " New perk: +1 raid point." : "");
+    }
+
+    // A fresh season for the same team, squad and money, at the given tier.
+    public Tournament NextSeason(int nextTier)
+    {
+        var next = new Tournament(playerName, village, home.City, nextTier);
+        next.home = home;
+        next.squad = squad;
+        next.captain = captain;
+        next.money = money;
+        next.morale = morale;
+        next.trainingPoints = trainingPoints;
+        return next;
+    }
     public PlayerData Defender => Lineup()[(captain + 1) % Starters];
 
     // The four players on court for the next match. An injured starter is replaced by a fit bench player.
@@ -173,7 +203,7 @@ public class Tournament
     public string RoundLabel =>
         Stage < LeagueMatches ? $"Round {Stage + 1} of {LeagueMatches}" : IsSemi ? "Semi-final" : "Final";
     public Team CurrentOpponent => OpponentAt(Stage);
-    public float Difficulty => 0.6f + 0.15f * CurrentOpponent.Strength;
+    public float Difficulty => 0.6f + 0.15f * CurrentOpponent.Strength + 0.1f * tier;
 
     // Team number to team: 0 is the player's team.
     public Team TeamAt(int n) => n == 0 ? home : opponents[n - 1];
@@ -325,7 +355,7 @@ public class Tournament
     public string FixturesText()
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"Team morale: {morale}/100     Money: Rs {money}");
+        sb.AppendLine($"{TierName}     Team morale: {morale}/100     Money: Rs {money}");
         sb.AppendLine($"Team news: {lastNews}");
         sb.AppendLine();
 

@@ -10,6 +10,7 @@ public class RecordBook
     public int matchesWon;
     public int seasonsCompleted;
     public int championships;
+    public int bestGauntlet;
 }
 
 public static class Records
@@ -47,6 +48,12 @@ public static class Records
         Save();
     }
 
+    public static void AddGauntlet(int cleared)
+    {
+        Book.bestGauntlet = Mathf.Max(Book.bestGauntlet, cleared);
+        Save();
+    }
+
     static void Save()
     {
         PlayerPrefs.SetString(Key, JsonUtility.ToJson(book));
@@ -60,6 +67,7 @@ public static class Records
             $"Biggest raid: {b.biggestRaid} points\n" +
             $"Most tags in one raid: {b.mostTagsInRaid}\n" +
             $"Matches won: {b.matchesWon} of {b.matchesPlayed}\n" +
-            $"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}";
+            $"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}\n" +
+            $"Best gauntlet: {b.bestGauntlet} rounds cleared";
     }
 }

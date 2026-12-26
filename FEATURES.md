@@ -18,7 +18,7 @@
 - [x] Mid-match substitutions (two per match, defenders only, during the formation pick; SUB button or S key)
 - [x] Tie-break shootout (level after six raids: five raids each with no revivals or all-outs, then a golden raid)
 - [x] Pause menu (PAUSE button or Esc; resume or quit to title)
-- [ ] Pause menu options: difficulty and left- or right-handed controls (audio is in Settings)
+- [x] Pause menu options: difficulty (applies to career and gauntlet matches; quick matches keep their own buttons) and left- or right-handed controls
 - [x] Replay after a big tag or an all-out (a slow-motion moment; no full replay yet)
 
 ## Career and season
@@ -39,7 +39,7 @@
 - [x] Outro after each match, based on the result
 - [x] Rival captain (named in every briefing, with a line for the final; a fuller storyline is still to do)
 - [x] Village events between matches (two choices each, changing money, morale or training points)
-- [ ] Choices that change morale with teammates, the coach, and rivals
+- [x] Choices that change morale with teammates, the coach, and rivals (team talk, coach's review, rival's taunt)
 - [x] Four endings based on the season result (perfect season, champions, proud runner-up, long road home)
 
 ## Presentation
@@ -59,7 +59,7 @@
 - [x] Festival cups (Pongal Cup in January, Tamil New Year Cup in April; each replaces the weekly challenge on its dates)
 - [x] Weekly challenges (one per week, shown on the title screen; a career match that completes it gives +1 training point)
 - [x] Knockout bracket after the league (top four go through to a semi-final and a final; other teams' results are simulated)
-- [ ] State-wide tiers (village, district, state)
+- [x] State-wide tiers (village, district, state): a season win unlocks the next tier via NEXT SEASON; the tier adds to opponent strength
 - [x] Local record book (biggest raid, most tags in one raid, matches won, seasons and championships)
 - [x] Share card: COPY RESULT copies a one-line season summary to the clipboard (you share it yourself)
 
@@ -97,13 +97,14 @@ What the market shows, and what it means for us:
 - [x] Breath meter that drains during a raid, tied to the breath stat (shown as text: Breath [#####-----])
 - [x] Difficulty levels: Easy, Normal, Hard (quick match)
 - [x] Practice drills with objectives (four drills, one short match each: tag three, chain tags, stop a raid, all out)
-- [ ] Friends and local leaderboards
+- [x] Local leaderboard on this phone (names typed in on the same device; best gauntlet round and best season wins; nothing is sent anywhere)
 - [x] Village events that feel like manager career surprises: injuries, money problems, a rival's offer (money problems and a rival's offer are in; injuries are a separate feature)
 
 ### Priority C: later, after the core is proven
-- [ ] Raider styles with XP and unlockable perks (based on the archetype idea in sports games)
-- [ ] Physics-based contact and defender formations that players read before a raid
-- [ ] Gauntlet mode: escalating rounds where squad depth matters
+- [x] Raider styles with XP and unlockable perks (Balanced, Quick, Power; a perk every three levels; chosen on the squad screen)
+- [x] Formation preview: before each defence, a marker row shows where your defenders stand for WIDE, BALANCED and TIGHT
+- [ ] Physics-based contact (skipped: needs tuning on a phone, so not built blind)
+- [x] Gauntlet mode: escalating rounds, one loss ends the run; best round kept in the record book
 - [ ] Cosmetic kits and emblems, purchasable only as cosmetics
 - [x] Share card with your season result (you share it yourself)
 

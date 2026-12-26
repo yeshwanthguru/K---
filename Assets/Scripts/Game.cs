@@ -13,6 +13,12 @@ public class Game : MonoBehaviour
     GameObject titlePanel, creationPanel, storyPanel, reportPanel, fixturesPanel, squadPanel, quickPanel, hud, resultPanel;
     GameObject continueButton, tagButton, tackleButton, feintButton, formationPanel, settingsPanel;
     Button timeoutButton, subButton;
+    Button difficultyButton, handedButton;
+    GameObject boardPanel;
+    InputField nameInput;
+    Text boardText, formationPreviewText;
+    bool gauntlet;
+    int gauntletRound;
     GameObject pausePanel, practicePanel;
     Button[] drillButtons = new Button[Drills.All.Length];
     Text practiceText;
@@ -229,9 +235,11 @@ public class Game : MonoBehaviour
         UIBuilder.Label(titlePanel.transform, "KABADDI", 140, Center, new Vector2(0, 260), new Vector2(1400, 220));
         UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
         challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
-        UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(0, -60), new Vector2(520, 150), CreateCareer);
-        continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-300, -230), new Vector2(520, 150), ContinueCareer).gameObject;
-        UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(300, -230), new Vector2(520, 150), ShowSettings);
+        UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(-300, -60), new Vector2(420, 150), CreateCareer);
+        UIBuilder.MenuButton(titlePanel.transform, "GAUNTLET", new Vector2(300, -60), new Vector2(420, 150), StartGauntlet);
+        continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-560, -230), new Vector2(420, 150), ContinueCareer).gameObject;
+        UIBuilder.MenuButton(titlePanel.transform, "BOARD", new Vector2(0, -230), new Vector2(420, 150), ShowBoard);
+        UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(560, -230), new Vector2(420, 150), ShowSettings);
         UIBuilder.MenuButton(titlePanel.transform, "QUICK MATCH", new Vector2(-560, -400), new Vector2(420, 150), ShowQuickMenu);
         UIBuilder.MenuButton(titlePanel.transform, "PRACTICE", new Vector2(0, -400), new Vector2(420, 150), ShowPractice);
         UIBuilder.MenuButton(titlePanel.transform, "RECORDS", new Vector2(560, -400), new Vector2(420, 150), ShowRecords);
@@ -303,8 +311,9 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(formationPanel.transform, "1 WIDE", new Vector2(-600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Wide));
         UIBuilder.MenuButton(formationPanel.transform, "2 BALANCED", new Vector2(0, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Balanced));
         UIBuilder.MenuButton(formationPanel.transform, "3 TIGHT", new Vector2(600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Tight));
-        timeoutButton = UIBuilder.MenuButton(formationPanel.transform, "TIMEOUT", new Vector2(-320, -260), new Vector2(480, 150), () => { if (match != null) match.CallTimeout(); });
-        subButton = UIBuilder.MenuButton(formationPanel.transform, "SUB", new Vector2(320, -260), new Vector2(480, 150), SubstituteDefender);
+        timeoutButton = UIBuilder.MenuButton(formationPanel.transform, "TIMEOUT", new Vector2(-320, -330), new Vector2(480, 150), () => { if (match != null) match.CallTimeout(); });
+        subButton = UIBuilder.MenuButton(formationPanel.transform, "SUB", new Vector2(320, -330), new Vector2(480, 150), SubstituteDefender);
+        formationPreviewText = UIBuilder.Label(formationPanel.transform, "", 30, Center, new Vector2(0, -150), new Vector2(1500, 150));
         formationPanel.SetActive(false);
 
         settingsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -320,6 +329,7 @@ public class Game : MonoBehaviour
         resultText = UIBuilder.Label(resultPanel.transform, "", 44, Center, new Vector2(0, 150), new Vector2(1500, 420));
         UIBuilder.MenuButton(resultPanel.transform, "COPY RESULT", new Vector2(-340, -260), new Vector2(480, 140), CopyResult);
         UIBuilder.MenuButton(resultPanel.transform, "BACK TO TITLE", new Vector2(340, -260), new Vector2(560, 140), ShowTitle);
+        UIBuilder.MenuButton(resultPanel.transform, "NEXT SEASON", new Vector2(0, -420), new Vector2(560, 140), StartNextSeason);
 
         eventPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
         eventTitleText = UIBuilder.Label(eventPanel.transform, "", 64, Center, new Vector2(0, 330), new Vector2(1400, 120));
@@ -334,6 +344,8 @@ public class Game : MonoBehaviour
         UIBuilder.Label(pausePanel.transform, "Quitting goes back to the title. Your career resumes from the last save.", 36, Center, new Vector2(0, 100), new Vector2(1400, 120));
         UIBuilder.MenuButton(pausePanel.transform, "RESUME", new Vector2(0, -60), new Vector2(520, 150), TogglePause);
         UIBuilder.MenuButton(pausePanel.transform, "QUIT TO TITLE", new Vector2(0, -240), new Vector2(560, 150), ShowTitle);
+        difficultyButton = UIBuilder.MenuButton(pausePanel.transform, "DIFFICULTY", new Vector2(-300, -400), new Vector2(520, 130), CycleDifficulty);
+        handedButton = UIBuilder.MenuButton(pausePanel.transform, "HANDED", new Vector2(300, -400), new Vector2(520, 130), ToggleHanded);
         pausePanel.SetActive(false);
 
         practicePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -347,6 +359,17 @@ public class Game : MonoBehaviour
         }
         UIBuilder.MenuButton(practicePanel.transform, "BACK", new Vector2(0, -440), new Vector2(420, 130), ShowTitle);
         practicePanel.SetActive(false);
+
+        boardPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(boardPanel.transform, "Local Board", 70, Center, new Vector2(0, 400), new Vector2(1400, 120));
+        nameInput = MakeInputField(boardPanel.transform, new Vector2(-250, 290), new Vector2(900, 110));
+        UIBuilder.MenuButton(boardPanel.transform, "SAVE NAME", new Vector2(550, 290), new Vector2(380, 110), SaveBoardName);
+        boardText = UIBuilder.Label(boardPanel.transform, "", 34, Center, new Vector2(0, -20), new Vector2(1600, 560));
+        UIBuilder.MenuButton(boardPanel.transform, "BACK", new Vector2(0, -420), new Vector2(420, 130), ShowTitle);
+        boardPanel.SetActive(false);
+
+        ApplyHandedness();
+        RefreshPauseOptions();
     }
 
     void SetOnly(GameObject active)
@@ -362,6 +385,7 @@ public class Game : MonoBehaviour
         resultPanel.SetActive(active == resultPanel);
         recordsPanel.SetActive(active == recordsPanel);
         practicePanel.SetActive(active == practicePanel);
+        boardPanel.SetActive(active == boardPanel);
         if (eventPanel != null) eventPanel.SetActive(active == eventPanel);
         if (settingsPanel != null) settingsPanel.SetActive(active == settingsPanel);
 
@@ -410,7 +434,8 @@ public class Game : MonoBehaviour
             hudYourScore = match.YourScore;
             hudTheirScore = match.TheirScore;
             scoreText.text = quickMode
-                ? $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
+                ? (gauntlet ? $"Gauntlet round {gauntletRound}    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
+                    : $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}")
                 : $"{career.RoundLabel}    YOU {hudYourScore} - {hudTheirScore} {career.CurrentOpponent.City.ToUpper()}";
         }
 
@@ -450,7 +475,11 @@ public class Game : MonoBehaviour
         }
 
         bool formation = match.Phase == MatchPhase.Formation;
-        if (formation != formationPanel.activeSelf) formationPanel.SetActive(formation);
+        if (formation != formationPanel.activeSelf)
+        {
+            formationPanel.SetActive(formation);
+            if (formation) ShowFormationPreview();
+        }
         if (formation)
         {
             string timeoutState = match.TimeoutCalled ? "TIMEOUT CALLED"
@@ -539,6 +568,142 @@ Each drill is one short match. Passing one saves it.";
 " + (passed ? "DRILL PASSED: " : "DRILL NOT MET: ") + d.Title + ". " + d.Goal;
     }
 
+    void StartGauntlet()
+    {
+        gauntlet = true;
+        gauntletRound = 1;
+        career = null;
+        StartGauntletRound();
+    }
+
+    // One round of the gauntlet: a random team, a little stronger each round. A loss ends the run.
+    void StartGauntletRound()
+    {
+        quickMode = true;
+        drillIndex = -1;
+        paused = false;
+        bench = new System.Collections.Generic.List<PlayerData>();
+        nextBench = 0;
+        quickOpponentCity = TNData.Pick(TNData.Cities);
+        Team opponent = Team.Create(quickOpponentCity, 3);
+        float difficulty = Mathf.Min(1.4f, 0.5f + 0.1f * gauntletRound) * Settings.DifficultyFactor;
+
+        match?.Dispose();
+        match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty);
+        match.OnEvent = OnMatchEvent;
+        sfx.StartCrowd();
+        matchEnded = false;
+        Time.timeScale = 1f;
+
+        hudYourScore = -1;
+        hudTheirScore = -1;
+        hudSeconds = -1;
+        hudInstruction = null; hudTimeout = null; hudSub = null;
+        hudEvent = null;
+        hudButtonsSet = false;
+        SetOnly(hud);
+    }
+
+    // After a season win the next season is one tier up; after a loss, the same tier again.
+    void StartNextSeason()
+    {
+        if (career == null) { ShowTitle(); return; }
+        int next = career.Champion ? Mathf.Min(2, career.Tier + 1) : career.Tier;
+        pending = career.NextSeason(next);
+        StartCareer();
+    }
+
+    void CycleDifficulty()
+    {
+        Settings.Difficulty = (Settings.Difficulty + 1) % 3;
+        RefreshPauseOptions();
+    }
+
+    void ToggleHanded()
+    {
+        Settings.LeftHanded = !Settings.LeftHanded;
+        ApplyHandedness();
+        RefreshPauseOptions();
+    }
+
+    void RefreshPauseOptions()
+    {
+        difficultyButton.GetComponentInChildren<Text>().text = "DIFFICULTY: " + Settings.DifficultyName;
+        handedButton.GetComponentInChildren<Text>().text = Settings.LeftHanded ? "LEFT-HANDED" : "RIGHT-HANDED";
+    }
+
+    // Right-handed (default): lane buttons bottom-left, action buttons bottom-right. Left-handed swaps them.
+    void ApplyHandedness()
+    {
+        bool l = Settings.LeftHanded;
+        Vector2 lanes = l ? new Vector2(1f, 0f) : Vector2.zero;
+        Vector2 acts = l ? Vector2.zero : new Vector2(1f, 0f);
+        PlaceRect(leftButton.gameObject, lanes, l ? new Vector2(-540, 160) : new Vector2(230, 160));
+        PlaceRect(rightButton.gameObject, lanes, l ? new Vector2(-260, 160) : new Vector2(520, 160));
+        PlaceRect(tagButton, acts, l ? new Vector2(230, 160) : new Vector2(-260, 160));
+        PlaceRect(tackleButton, acts, l ? new Vector2(230, 160) : new Vector2(-260, 160));
+        PlaceRect(feintButton, acts, l ? new Vector2(520, 160) : new Vector2(-540, 160));
+    }
+
+    static void PlaceRect(GameObject go, Vector2 anchor, Vector2 pos)
+    {
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = anchor;
+        rt.anchorMax = anchor;
+        rt.anchoredPosition = pos;
+    }
+
+    // Shows where your four defenders stand for each formation, as a simple marker row.
+    void ShowFormationPreview()
+    {
+        formationPreviewText.text = "Where your defenders stand (o = defender)\n" +
+            PreviewRow("WIDE    ", match.FormationZs(DefenceFormation.Wide)) + "\n" +
+            PreviewRow("BALANCED", match.FormationZs(DefenceFormation.Balanced)) + "\n" +
+            PreviewRow("TIGHT   ", match.FormationZs(DefenceFormation.Tight));
+    }
+
+    static string PreviewRow(string label, float[] zs)
+    {
+        char[] row = new string('.', 24).ToCharArray();
+        foreach (float z in zs)
+            row[Mathf.Clamp(Mathf.RoundToInt((z + 5f) / 10f * 23f), 0, 23)] = 'o';
+        return label + "  |" + new string(row) + "|";
+    }
+
+    void ShowBoard()
+    {
+        nameInput.text = Board.PlayerName;
+        boardText.text = Board.Text();
+        SetOnly(boardPanel);
+    }
+
+    void SaveBoardName()
+    {
+        Board.SetPlayerName(nameInput.text);
+        nameInput.text = Board.PlayerName;
+        boardText.text = Board.Text();
+    }
+
+    static InputField MakeInputField(Transform parent, Vector2 pos, Vector2 size)
+    {
+        var go = new GameObject("NameInput", typeof(RectTransform), typeof(Image), typeof(InputField));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = Center;
+        rt.anchorMax = Center;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        var image = go.GetComponent<Image>();
+        image.color = new Color(1f, 1f, 1f, 0.15f);
+        var input = go.GetComponent<InputField>();
+        input.targetGraphic = image;
+        Text text = UIBuilder.Label(go.transform, "", 40, Center, Vector2.zero, size - new Vector2(20, 10));
+        text.alignment = TextAnchor.MiddleLeft;
+        input.textComponent = text;
+        input.characterLimit = 16;
+        return input;
+    }
+
     void ChooseFormation(DefenceFormation f)
     {
         if (match != null) match.ChooseFormation(f);
@@ -562,6 +727,7 @@ Each drill is one short match. Passing one saves it.";
         drillIndex = -1;
         paused = false;
         if (pausePanel != null) pausePanel.SetActive(false);
+        gauntlet = false;
         continueButton.SetActive(SaveSystem.HasSave);
         challengeLabel.text = Challenges.Describe();
         SetOnly(titlePanel);
@@ -614,7 +780,7 @@ Each drill is one short match. Passing one saves it.";
         Time.timeScale = 1f;
         bench = career.FitBench();
         nextBench = 0;
-        match = new Match(career.Raider, career.Defender, career.CurrentOpponent.Name, career.Difficulty * career.MoraleFactor,
+        match = new Match(career.RaiderForMatch, career.Defender, career.CurrentOpponent.Name, career.Difficulty * career.MoraleFactor * Settings.DifficultyFactor,
             Scouting.WeakIndex(career.CurrentOpponent));
         match.OnEvent = OnMatchEvent;
         sfx.StartCrowd();
@@ -679,6 +845,25 @@ Each drill is one short match. Passing one saves it.";
 
         if (quickMode)
         {
+            if (gauntlet)
+            {
+                if (match.YourScore > match.TheirScore)
+                {
+                    gauntletRound++;
+                    challengeNote = $"\n\nGAUNTLET: round {gauntletRound - 1} cleared. Next: round {gauntletRound}.";
+                    ShowReport(StartGauntletRound);
+                }
+                else
+                {
+                    int cleared = gauntletRound - 1;
+                    Records.AddGauntlet(cleared);
+                    Board.RecordGauntlet(cleared);
+                    gauntlet = false;
+                    challengeNote = $"\n\nGAUNTLET OVER: {cleared} round(s) cleared.";
+                    ShowReport(ShowTitle);
+                }
+                return;
+            }
             if (drillIndex >= 0)
             {
                 challengeNote = DrillNote();
@@ -697,10 +882,12 @@ Each drill is one short match. Passing one saves it.";
         career.RecordResult(won, match.YourScore, match.TheirScore);
         Records.AddMatch(match, won);
         challengeNote = CheckChallenge(true);
+        challengeNote += career.AddRaiderXp(2 + match.RaidPoints);
 
         if (career.Finished)
         {
             Records.AddSeason(career.Champion);
+            Board.RecordSeason(career.Wins);
             SaveSystem.Delete();
             ShowStory(outro, ShowResult);
         }

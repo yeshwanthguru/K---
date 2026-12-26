@@ -17,6 +17,9 @@ Dialogue and UI are in English for now.
 - **Endings**: four endings based on the season result: perfect season, champions, proud runner-up, or a long road home.
 - **COPY RESULT**: copies a one-line season summary to the clipboard so you can share it yourself. Nothing is posted automatically.
 - **Weekly challenge and festival cups**: one challenge a week, such as tagging 3 defenders in one raid. The Pongal Cup (January) and the Tamil New Year Cup (April) replace it on their dates. The title screen shows it, and completing it adds a tick.
+- **Gauntlet**: one run from the title. Each round is a stronger random team; a loss ends the run.
+- **Local board**: names typed in on this phone, with best gauntlet round and best season wins. Nothing is sent anywhere.
+- **State tiers**: after winning a season, NEXT SEASON starts the next tier (village, district, state) with stronger opponents.
 - **Practice**: four drills, each one short match with one goal (tag three in one raid, chain tags, stop a raid, all out). Passing one saves it.
 - **Quick match**: one match against a random team on Easy, Normal or Hard. The career is not touched, but the record book and challenge still update.
 - **Record book**: biggest raid, most tags in one raid, matches won, seasons and championships. Saved on the device.
@@ -34,7 +37,7 @@ Dialogue and UI are in English for now.
   - Defence formation: before each of your defences, pick WIDE, BALANCED or TIGHT.
 - Timeout: two per match, during the formation pick. It stops the 6-second clock so you can take your time. Keyboard: T.
 - Substitute: during the formation pick, SUB brings a fresh bench defender on. Two per match. Keyboard: S.
-- Pause: the PAUSE button or Esc. Resume, or quit to the title (your career resumes from the last save).
+- Pause: the PAUSE button or Esc. Resume, or quit to the title (your career resumes from the last save). The pause menu also sets difficulty (career and gauntlet) and left- or right-handed controls.
   - Breath meter: the raid timer shows how much breath is left.
 - **Feel**: a slow-motion moment after an all-out or a big raid, a camera zoom on tags and scores, and a short shake and vibration on big moments.
 - **Sound and music**: whistle, tag, tackle and score sounds, crowd noise, and a looping background tune. All are generated in code, so there are no audio files yet.

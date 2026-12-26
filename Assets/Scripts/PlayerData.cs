@@ -18,6 +18,24 @@ public class PlayerData
 
     public bool Injured => InjuredMatches > 0;
 
+    public int Xp;      // raider experience, earned in career matches
+    public int Style;   // 0 Balanced, 1 Quick, 2 Power
+
+    public static string StyleName(int s) => s == 1 ? "QUICK" : s == 2 ? "POWER" : "BALANCED";
+    public int Level => 1 + Xp / 6;
+    // One extra raid point for every three levels, up to two.
+    public int PerkBonus => Mathf.Min(2, (Level - 1) / 3);
+
+    // A copy of this raider with the style and perks applied, for one match.
+    public PlayerData Boosted()
+    {
+        var b = new PlayerData { Name = Name, Speed = Speed, Breath = Breath, Strength = Strength, Raid = Raid, Defence = Defence, InjuredMatches = InjuredMatches, Xp = Xp, Style = Style };
+        if (Style == 1) { b.Speed = Mathf.Min(MaxStat, b.Speed + 2); b.Breath = Mathf.Max(1, b.Breath - 1); }
+        if (Style == 2) { b.Strength = Mathf.Min(MaxStat, b.Strength + 2); b.Speed = Mathf.Max(1, b.Speed - 1); }
+        b.Raid = Mathf.Min(MaxStat, b.Raid + PerkBonus);
+        return b;
+    }
+
     public static PlayerData Create()
     {
         return new PlayerData
