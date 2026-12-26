@@ -1,0 +1,124 @@
+# Kabaddi: Tamil Nadu Cup, feature list
+
+[x] = done in the current build. [ ] = planned.
+
+## Core match
+- [x] Alternating raids, six per match
+- [x] Raid steering, TAG, and TACKLE
+- [x] Bonus line (caught beyond the line gives the defence 2 points)
+- [x] All-out (every defender tagged out: 2 bonus points, defence revived)
+- [x] Stats affect speed, raid time, tag reach, strength, and tackle chance
+- [x] Super tackle (with three or fewer defenders left, a tackle gives an extra point)
+- [x] Chain tags (a second tag within two seconds adds a point, if the raid succeeds)
+- [x] Raider revival (a caught raider is held for 2 seconds and revived once; a second catch scores)
+- [x] Feints (a FEINT button or F key on your raid: defenders chase slowly and tackle rarely for 1.2 seconds, then a 4-second recharge)
+- [x] Defender formations (pick WIDE, BALANCED or TIGHT before each of your defences; 6 seconds to choose, keys 1/2/3 on a keyboard)
+- [ ] Pause menu and settings (difficulty, audio, left- or right-handed controls)
+- [x] Replay after a big tag or an all-out (a slow-motion moment; no full replay yet)
+
+## Career and season
+- [x] Random career: player, village, team, manager, and coach (REROLL)
+- [x] Five-match season: four league matches, then the final
+- [x] Fixtures page between rounds
+- [x] Match report (raids, points, tags, stops, all-outs, bonus, player of the match)
+- [x] Save and continue after every match
+- [x] Squad of seven, four starters, captain selection
+- [x] Training points: one per match, spent on the captain's stats
+- [x] Injuries (about 1 in 12 per player who played; the injured player sits out the next match and a bench player comes in)
+- [x] Morale (a winning streak raises morale, a losing streak lowers it) (team morale only: up 10 after a win, down 10 after a loss; no injuries yet)
+- [x] Scouting (the briefing names the opponent's weak defender, who tackles half as often)
+- [ ] Player cards with rarity tiers (later release)
+
+## Story and characters
+- [x] Intro, tutorial, and a briefing before each match
+- [x] Outro after each match, based on the result
+- [x] Rival captain (named in every briefing, with a line for the final; a fuller storyline is still to do)
+- [x] Village events between matches (two choices each, changing money, morale or training points)
+- [ ] Choices that change morale with teammates, the coach, and rivals
+- [x] Four endings based on the season result (perfect season, champions, proud runner-up, long road home)
+
+## Presentation
+- [x] Court with centre line, bonus lines, and side lines
+- [x] Generated sounds: whistle, tag, tackle, score, and crowd
+- [x] HUD that updates only when values change
+- [x] Generated background music: a 4-bar loop with random tempo and key each launch
+- [x] Camera shake and phone vibration on scores and tackles
+- [x] Settings screen: music, sound and vibration on or off, saved on the device
+- [x] Screen stays on during a match and can sleep in menus
+- [x] Camera zoom on tags and scores (a short lens zoom, not a full broadcast camera)
+- [ ] Tamil commentary cards during key moments
+- [ ] Team kits and a simple emblem for each city
+- [ ] Real player models and animation
+
+## Tournaments and records
+- [ ] Festival cups (for example, a Pongal cup with a special challenge)
+- [ ] Weekly challenges
+- [ ] Knockout bracket after the league
+- [ ] State-wide tiers (village, district, state)
+- [x] Local record book (biggest raid, most tags in one raid, matches won, seasons and championships)
+- [x] Share card: COPY RESULT copies a one-line season summary to the clipboard (you share it yourself)
+
+## Language and platform
+- [x] English dialogue and UI
+- [ ] Tamil dialogue and UI
+- [x] Low-end phone mode and a 30 fps option (Settings > LOW-END MODE)
+- [ ] Play Store listing, icon, and splash screen (listing text drafted in PLAY_STORE_LISTING.md; icon and splash still to make)
+
+## Principles
+- Offline first, no ads, no tracking, free to play.
+- Original names, teams, players, and art. No licensed content.
+- Any future purchases are cosmetic only and never change match results.
+
+## Market roadmap (research, December 2026)
+
+What the market shows, and what it means for us:
+- **Kabaddi games already exist, and some are popular.** One online 1v1 kabaddi app, Go Kabaddi, launched in April 2026 and reached 100,000+ installs. Other kabaddi apps offer chain tags, super raids, breath management, and leaderboards. Our angle is different: a Tamil Nadu career, offline play, and a Tamil-first experience.
+- **Mobile dominates India.** Mobile was about 79% of India's gaming market revenue in 2025, and Indian mobile gaming is forecast to keep growing through 2034.
+- **Vernacular content is a growth driver.** One report says over 55% of new gamers come from smaller cities, and local-language content drives consumption there. This supports our Tamil-first plan.
+- **Players want bite-sized sessions and live content.** Sports games now offer weekly and monthly challenges, short career chunks that reward quickly, and unexpected events that change the season.
+- **Monetization is still a gap.** Many Indian mobile games earn less per player than the market size suggests. We don't need to chase ads or pay-to-win, and our no-tracking principle is a selling point.
+
+### Priority A: needed before a public launch
+- [x] Quick match (one match, random teams, Easy, Normal, or Hard, no career needed)
+- [x] Onboarding: a short English tutorial before the first quick match and the first career
+- [ ] Tamil dialogue, UI, and commentary (the main differentiator) (deferred: English only for now)
+- [ ] Online 1v1, starting with async matches (send a raid squad, see results later), then real-time later
+- [ ] Offline season kept fully playable with no internet (a selling point we already have)
+
+### Priority B: strong retention
+- [ ] Weekly live challenges and festival cups (for example, a Pongal challenge)
+- [x] Chain tags (done in the core match; see above)
+- [x] Super raids (3+ tags, +1 point) and mega raids (5+ tags, +2 points)
+- [x] Breath meter that drains during a raid, tied to the breath stat (shown as text: Breath [#####-----])
+- [x] Difficulty levels: Easy, Normal, Hard (quick match)
+- [ ] Practice levels with objectives (for example, "tag three in one raid")
+- [ ] Friends and local leaderboards
+- [x] Village events that feel like manager career surprises: injuries, money problems, a rival's offer (all three are in)
+
+### Priority C: later, after the core is proven
+- [ ] Raider styles with XP and unlockable perks (based on the archetype idea in sports games)
+- [ ] Physics-based contact and defender formations that players read before a raid
+- [ ] Gauntlet mode: escalating rounds where squad depth matters
+- [ ] Cosmetic kits and emblems, purchasable only as cosmetics
+- [x] Share card with your season result (you share it yourself)
+
+### Notes
+- Competitors offer 3D graphics and real-time multiplayer. We don't need to match them on graphics at first. Our strengths are the Tamil Nadu setting, offline play, and a clear career story.
+- Keep every feature original. We take the ideas (for example, live challenges and career surprises) but not any game's names, art, or licensed content.
+## Build log: latest round
+Built this round:
+- Raider revival, slow-motion replay moments, camera zoom on tags and scores.
+- Injuries with bench substitutes, village events with money, team money and news.
+- Rival captain named and briefed, four endings, copy-to-clipboard share card.
+- Low-end mode (30 fps) in Settings, and a Play Store listing draft.
+
+Skipped this round, with reasons:
+- Knockout bracket: the league has no results for the other teams, so a bracket would need a simulated league first.
+- Physics-based contact: a rewrite of the match itself. It is too risky to ship without playing it on a phone.
+- Festival cups and weekly challenges: they need a date system and content. Next round.
+- State-wide tiers and practice levels: they need a second season structure. Later.
+- Friends and local leaderboards: they need an online service. The local record book stands in for now.
+- Raider styles with XP, gauntlet mode, player cards, and cosmetic kits: each needs its own design and content. Later.
+- Real player models, team kits, and emblems: they need art I cannot create here.
+- Tamil dialogue, UI, and commentary: deferred, English only for now.
+- Online 1v1: waiting for your decision between async and real-time.

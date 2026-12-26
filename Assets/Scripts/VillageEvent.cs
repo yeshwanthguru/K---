@@ -1,0 +1,71 @@
+using UnityEngine;
+
+// A short choice between matches. Each event has two options, and each option changes money, morale or training.
+public class VillageEvent
+{
+    public string Title;
+    public string Text;
+    public string[] Labels;
+    public string[] Results;
+    public int[] Money;
+    public int[] Morale;
+    public int[] Training;
+
+    static VillageEvent Make(string title, string text,
+        string labelA, string resultA, int moneyA, int moraleA, int trainA,
+        string labelB, string resultB, int moneyB, int moraleB, int trainB)
+    {
+        return new VillageEvent
+        {
+            Title = title,
+            Text = text,
+            Labels = new[] { labelA, labelB },
+            Results = new[] { resultA, resultB },
+            Money = new[] { moneyA, moneyB },
+            Morale = new[] { moraleA, moraleB },
+            Training = new[] { trainA, trainB }
+        };
+    }
+
+    // A random event for the gap between two matches.
+    public static VillageEvent Pick()
+    {
+        switch (Random.Range(0, 4))
+        {
+            case 0:
+                return Make("A sponsor visits",
+                    "A shop owner from the market offers money for a banner on your jersey.",
+                    "Take the banner (+Rs 400, -5 morale)", "The banner goes up. The village cheers, but the critics are loud.", 400, -5, 0,
+                    "Politely decline (+5 morale)", "You keep your jersey clean. The elders nod.", 0, 5, 0);
+            case 1:
+                return Make("Pump house repairs",
+                    "The village pump house is broken. The elders ask the team for help.",
+                    "Pay for repairs (-Rs 300, +10 morale)", "The pump works again. The village remembers.", -300, 10, 0,
+                    "Tell them to wait (-10 morale)", "The elders are disappointed, and so is the squad.", 0, -10, 0);
+            case 2:
+                return Make("A rival's offer",
+                    "A rival manager offers money if your captain plays a friendly for his team.",
+                    "Take the money (+Rs 500, -15 morale)", "The money is useful, but the squad feels sold out.", 500, -15, 0,
+                    "Refuse (+5 morale)", "You tell him your captain plays for the village. The squad is proud.", 0, 5, 0);
+            default:
+                return Make("Dawn training",
+                    "The old coaches invite you to train at sunrise on the riverbank.",
+                    "Join the dawn session (-Rs 150, +1 training point)", "Cold water, sore legs, and a sharper body.", -150, 0, 1,
+                    "Rest at home (+5 morale)", "You sleep in. Good for the mind, not for the legs.", 0, 5, 0);
+        }
+    }
+
+    // Applies one option to the career. A cost the team can't pay turns into the rest option instead.
+    public static string Apply(Tournament t, VillageEvent e, int option)
+    {
+        if (e.Money[option] < 0 && t.Money + e.Money[option] < 0)
+        {
+            t.AddMorale(5);
+            return "The team can't afford that. You rest instead (+5 morale).";
+        }
+        t.AddMoney(e.Money[option]);
+        t.AddMorale(e.Morale[option]);
+        t.AddTraining(e.Training[option]);
+        return e.Results[option];
+    }
+}

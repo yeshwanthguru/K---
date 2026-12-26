@@ -1,0 +1,8 @@
+// Scouting: each opponent has one weak defender, who is slow to react to a raid.
+public static class Scouting
+{
+    public static int WeakIndex(Team t) => (t.Name.Length + t.Strength) % 4;
+
+    public static string Report(Team t) =>
+        $"Scouting report: their number {WeakIndex(t) + 1} defender is slow to react. Raid at him.";
+}

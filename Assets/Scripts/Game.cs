@@ -1,0 +1,722 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+// Entry point. Runs the career:
+// title -> create career -> intro -> tutorial -> squad -> briefing -> match
+// -> outro -> match report -> fixtures -> squad -> briefing -> ... -> result.
+// The career is saved after every match and can be continued from the title.
+public class Game : MonoBehaviour
+{
+    static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
+    const string GuideKey = "guide_seen";
+
+    GameObject titlePanel, creationPanel, storyPanel, reportPanel, fixturesPanel, squadPanel, quickPanel, hud, resultPanel;
+    GameObject continueButton, tagButton, tackleButton, feintButton, formationPanel, settingsPanel;
+    Text settingsText;
+    Text creationText, storyText, reportText, fixturesText, squadText, resultText;
+    Text scoreText, infoText, eventText, timerText;
+    HoldButton leftButton, rightButton;
+    Transform camTransform;
+    Vector3 camBase;
+    float shakeLeft, shakeAmount;
+    GameObject recordsPanel;
+    Text recordsText;
+    GameObject eventPanel, eventContinueButton;
+    Text eventTitleText, eventBodyText;
+    Button eventButtonA, eventButtonB;
+    VillageEvent currentEvent;
+    System.Action eventNext;
+    string resultBody = "";
+    Camera mainCam;
+    float zoomLeft, zoomTotal, zoomAmount;
+    float slowLeft;
+
+    Tournament pending;
+    Tournament career;
+    Match match;
+    bool matchEnded;
+    bool quickMode;
+    string quickOpponentCity = "";
+    Sfx sfx;
+
+    string[] storyLines;
+    int storyIndex;
+    System.Action storyDone;
+    System.Action reportNext;
+    System.Action fixturesNext;
+    System.Action squadNext;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot() => new GameObject("KabaddiGame").AddComponent<Game>();
+
+    void Awake()
+    {
+        Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+        BuildWorld();
+        sfx = new Sfx(gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>());
+        sfx.StartMusic();
+        BuildUI();
+        ShowTitle();
+    }
+
+    void Update()
+    {
+        UpdateShake();
+        if (slowLeft > 0f)
+        {
+            slowLeft -= Time.unscaledDeltaTime;
+            if (slowLeft <= 0f) Time.timeScale = 1f;
+        }
+        if (match == null || matchEnded) return;
+
+        float lane = (rightButton.IsHeld ? 1f : 0f) - (leftButton.IsHeld ? 1f : 0f);
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) lane += 1f;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) lane -= 1f;
+        match.LaneInput = Mathf.Clamp(lane, -1f, 1f);
+
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            match.PressTag();
+            match.PressTackle();
+        }
+        if (Input.GetKeyDown(KeyCode.F)) match.PressFeint();
+        if (match.Phase == MatchPhase.Formation)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1)) ChooseFormation(DefenceFormation.Wide);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) ChooseFormation(DefenceFormation.Balanced);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) ChooseFormation(DefenceFormation.Tight);
+        }
+
+        // Slow motion for a moment after an all-out or a big raid (2.2 real seconds at 40% speed).
+        if (match.TakeReplayFlag()) { Time.timeScale = 0.4f; slowLeft = 2.2f; }
+        match.Update(Time.deltaTime);
+        RefreshHud();
+
+        if (match.Phase == MatchPhase.Finished) EndMatch();
+    }
+
+    // ---------- Feel ----------
+
+    // Sounds from the match also give a short camera shake and a phone vibration on big moments.
+    void OnMatchEvent(SfxType type)
+    {
+        sfx.Play(type);
+        switch (type)
+        {
+            case SfxType.Score:
+                Shake(0.25f, 0.4f);
+                Zoom(8f, 0.6f);
+                if (Settings.Vibration) Handheld.Vibrate();
+                break;
+            case SfxType.Tag:
+                Zoom(3f, 0.25f);
+                break;
+            case SfxType.Tackle:
+                Shake(0.12f, 0.25f);
+                if (Settings.Vibration) Handheld.Vibrate();
+                break;
+        }
+    }
+
+    void Shake(float amount, float seconds)
+    {
+        shakeAmount = amount;
+        shakeLeft = seconds;
+    }
+
+    // Moves the camera around its resting spot while shaking, then puts it back.
+    // Big moments also narrow the lens for a moment, like a broadcast camera.
+    void UpdateShake()
+    {
+        if (camTransform == null) return;
+        if (shakeLeft > 0f)
+        {
+            shakeLeft -= Time.unscaledDeltaTime;
+            float strength = shakeAmount * Mathf.Clamp01(shakeLeft / 0.25f);
+            camTransform.position = camBase + Random.insideUnitSphere * strength;
+        }
+        else if (camTransform.position != camBase)
+        {
+            camTransform.position = camBase;
+        }
+
+        if (mainCam != null)
+        {
+            float fov = 50f;
+            if (zoomLeft > 0f)
+            {
+                zoomLeft -= Time.unscaledDeltaTime;
+                fov -= zoomAmount * Mathf.Clamp01(zoomLeft / zoomTotal);
+            }
+            if (!Mathf.Approximately(mainCam.fieldOfView, fov)) mainCam.fieldOfView = fov;
+        }
+    }
+
+    // Narrows the lens for a short moment: used on tags, scores and all-outs.
+    void Zoom(float amount, float seconds)
+    {
+        zoomAmount = amount;
+        zoomTotal = seconds;
+        zoomLeft = seconds;
+    }
+
+    // ---------- World ----------
+
+    void BuildWorld()
+    {
+        Camera cam = Camera.main;
+        if (cam == null)
+        {
+            var go = new GameObject("Main Camera");
+            go.tag = "MainCamera";
+            cam = go.AddComponent<Camera>();
+        }
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.07f, 0.1f, 0.18f);
+        cam.fieldOfView = 50f;
+        mainCam = cam;
+        cam.transform.position = new Vector3(0f, 13f, -15f);
+        cam.transform.rotation = Quaternion.Euler(42f, 0f, 0f);
+        camTransform = cam.transform;
+        camBase = cam.transform.position;
+
+        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.1f;
+        sun.transform.rotation = Quaternion.Euler(55f, -30f, 0f);
+
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Court";
+        ground.transform.localScale = new Vector3(2f, 1f, 1f); // 20 x 10 units
+        Player.Paint(ground, new Color(0.55f, 0.32f, 0.16f));   // red earth
+
+        Strip(new Vector3(0f, 0.02f, 0f), new Vector3(0.12f, 0.02f, 10f));  // centre line
+        Strip(new Vector3(6f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f));  // bonus line
+        Strip(new Vector3(-6f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f)); // bonus line
+        Strip(new Vector3(0f, 0.02f, 5f), new Vector3(20f, 0.02f, 0.12f)); // side line
+        Strip(new Vector3(0f, 0.02f, -5f), new Vector3(20f, 0.02f, 0.12f)); // side line
+    }
+
+    static void Strip(Vector3 pos, Vector3 size)
+    {
+        var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        g.transform.position = pos;
+        g.transform.localScale = size;
+        Player.Paint(g, Color.white);
+        Object.Destroy(g.GetComponent<Collider>());
+    }
+
+    // ---------- UI ----------
+
+    void BuildUI()
+    {
+        Transform canvas = UIBuilder.CreateCanvas().transform;
+
+        titlePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.85f)).gameObject;
+        UIBuilder.Label(titlePanel.transform, "KABADDI", 140, Center, new Vector2(0, 260), new Vector2(1400, 220));
+        UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
+        UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(0, -60), new Vector2(520, 150), CreateCareer);
+        continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-300, -230), new Vector2(520, 150), ContinueCareer).gameObject;
+        UIBuilder.MenuButton(titlePanel.transform, "SETTINGS", new Vector2(300, -230), new Vector2(520, 150), ShowSettings);
+        UIBuilder.MenuButton(titlePanel.transform, "QUICK MATCH", new Vector2(-300, -400), new Vector2(500, 150), ShowQuickMenu);
+        UIBuilder.MenuButton(titlePanel.transform, "RECORDS", new Vector2(300, -400), new Vector2(500, 150), ShowRecords);
+
+        recordsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(recordsPanel.transform, "Record Book", 70, Center, new Vector2(0, 380), new Vector2(1400, 120));
+        recordsText = UIBuilder.Label(recordsPanel.transform, "", 46, Center, new Vector2(0, 40), new Vector2(1500, 480));
+        UIBuilder.MenuButton(recordsPanel.transform, "BACK", new Vector2(0, -330), new Vector2(420, 140), ShowTitle);
+
+        quickPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(quickPanel.transform, "Quick Match", 70, Center, new Vector2(0, 300), new Vector2(1400, 120));
+        UIBuilder.Label(quickPanel.transform, "One match, random teams, no career saved.", 40, Center, new Vector2(0, 180), new Vector2(1400, 100));
+        UIBuilder.MenuButton(quickPanel.transform, "EASY", new Vector2(-520, 0), new Vector2(400, 150), () => StartQuickMatch(0.4f));
+        UIBuilder.MenuButton(quickPanel.transform, "NORMAL", new Vector2(0, 0), new Vector2(400, 150), () => StartQuickMatch(0.7f));
+        UIBuilder.MenuButton(quickPanel.transform, "HARD", new Vector2(520, 0), new Vector2(400, 150), () => StartQuickMatch(1.0f));
+        UIBuilder.MenuButton(quickPanel.transform, "BACK", new Vector2(0, -250), new Vector2(420, 140), ShowTitle);
+
+        creationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(creationPanel.transform, "Your Career", 70, Center, new Vector2(0, 380), new Vector2(1400, 120));
+        creationText = UIBuilder.Label(creationPanel.transform, "", 46, Center, new Vector2(0, 40), new Vector2(1400, 480));
+        UIBuilder.MenuButton(creationPanel.transform, "REROLL", new Vector2(-300, -250), new Vector2(420, 140), Reroll);
+        UIBuilder.MenuButton(creationPanel.transform, "START", new Vector2(300, -250), new Vector2(420, 140), StartCareer);
+
+        storyPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        storyText = UIBuilder.Label(storyPanel.transform, "", 48, Center, new Vector2(0, 120), new Vector2(1500, 360));
+        UIBuilder.MenuButton(storyPanel.transform, "CONTINUE", new Vector2(0, -220), new Vector2(520, 140), NextStoryLine);
+
+        reportPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(reportPanel.transform, "Match Report", 64, Center, new Vector2(0, 400), new Vector2(1400, 120));
+        reportText = UIBuilder.Label(reportPanel.transform, "", 40, Center, new Vector2(0, 40), new Vector2(1500, 480));
+        UIBuilder.MenuButton(reportPanel.transform, "CONTINUE", new Vector2(0, -400), new Vector2(520, 140), ContinueFromReport);
+
+        fixturesPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(fixturesPanel.transform, "Season Fixtures", 64, Center, new Vector2(0, 400), new Vector2(1400, 120));
+        fixturesText = UIBuilder.Label(fixturesPanel.transform, "", 40, Center, new Vector2(0, 30), new Vector2(1500, 600));
+        UIBuilder.MenuButton(fixturesPanel.transform, "CONTINUE", new Vector2(0, -400), new Vector2(520, 140), ContinueFromFixtures);
+
+        squadPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        UIBuilder.Label(squadPanel.transform, "Squad", 64, Center, new Vector2(0, 430), new Vector2(1400, 110));
+        squadText = UIBuilder.Label(squadPanel.transform, "", 34, Center, new Vector2(0, 150), new Vector2(1700, 420));
+        UIBuilder.MenuButton(squadPanel.transform, "SPEED", new Vector2(-640, -130), new Vector2(290, 110), () => TrainStat(StatType.Speed));
+        UIBuilder.MenuButton(squadPanel.transform, "BREATH", new Vector2(-320, -130), new Vector2(290, 110), () => TrainStat(StatType.Breath));
+        UIBuilder.MenuButton(squadPanel.transform, "STRENGTH", new Vector2(0, -130), new Vector2(290, 110), () => TrainStat(StatType.Strength));
+        UIBuilder.MenuButton(squadPanel.transform, "RAID", new Vector2(320, -130), new Vector2(290, 110), () => TrainStat(StatType.Raid));
+        UIBuilder.MenuButton(squadPanel.transform, "DEFENCE", new Vector2(640, -130), new Vector2(290, 110), () => TrainStat(StatType.Defence));
+        UIBuilder.MenuButton(squadPanel.transform, "NEXT CAPTAIN", new Vector2(-300, -300), new Vector2(420, 130), CycleCaptain);
+        UIBuilder.MenuButton(squadPanel.transform, "CONTINUE", new Vector2(300, -300), new Vector2(420, 130), ContinueFromSquad);
+
+        hud = UIBuilder.Fill(canvas).gameObject;
+        scoreText = UIBuilder.Label(hud.transform, "", 60, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1600, 100));
+        infoText = UIBuilder.Label(hud.transform, "", 32, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1700, 70));
+        eventText = UIBuilder.Label(hud.transform, "", 40, Center, new Vector2(0, 150), new Vector2(1200, 80));
+        timerText = UIBuilder.Label(hud.transform, "", 56, new Vector2(1f, 1f), new Vector2(-180, -70), new Vector2(300, 100));
+
+        leftButton = UIBuilder.ActionButton(hud.transform, "LEFT", Vector2.zero, new Vector2(230, 160), new Vector2(280, 200))
+            .GetComponent<HoldButton>();
+        rightButton = UIBuilder.ActionButton(hud.transform, "RIGHT", Vector2.zero, new Vector2(520, 160), new Vector2(280, 200))
+            .GetComponent<HoldButton>();
+        tagButton = UIBuilder.ActionButton(hud.transform, "TAG", new Vector2(1f, 0f), new Vector2(-260, 160), new Vector2(260, 200),
+            () => { if (match != null) match.PressTag(); }).gameObject;
+        tackleButton = UIBuilder.ActionButton(hud.transform, "TACKLE", new Vector2(1f, 0f), new Vector2(-260, 160), new Vector2(260, 200),
+            () => { if (match != null) match.PressTackle(); }).gameObject;
+        feintButton = UIBuilder.ActionButton(hud.transform, "FEINT", new Vector2(1f, 0f), new Vector2(-540, 160), new Vector2(260, 200),
+            () => { if (match != null) match.PressFeint(); }).gameObject;
+
+        formationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.35f)).gameObject;
+        UIBuilder.Label(formationPanel.transform, "Pick your defence", 52, Center, new Vector2(0, 260), new Vector2(1400, 100));
+        UIBuilder.MenuButton(formationPanel.transform, "1 WIDE", new Vector2(-600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Wide));
+        UIBuilder.MenuButton(formationPanel.transform, "2 BALANCED", new Vector2(0, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Balanced));
+        UIBuilder.MenuButton(formationPanel.transform, "3 TIGHT", new Vector2(600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Tight));
+        formationPanel.SetActive(false);
+
+        settingsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(settingsPanel.transform, "Settings", 70, Center, new Vector2(0, 340), new Vector2(1400, 120));
+        settingsText = UIBuilder.Label(settingsPanel.transform, "", 40, Center, new Vector2(0, 180), new Vector2(1600, 120));
+        UIBuilder.MenuButton(settingsPanel.transform, "MUSIC", new Vector2(-600, -60), new Vector2(460, 150), () => ToggleSetting(0));
+        UIBuilder.MenuButton(settingsPanel.transform, "SOUND", new Vector2(0, -60), new Vector2(460, 150), () => ToggleSetting(1));
+        UIBuilder.MenuButton(settingsPanel.transform, "VIBRATION", new Vector2(600, -60), new Vector2(460, 150), () => ToggleSetting(2));
+        UIBuilder.MenuButton(settingsPanel.transform, "LOW-END MODE", new Vector2(0, -210), new Vector2(560, 140), () => ToggleSetting(3));
+        UIBuilder.MenuButton(settingsPanel.transform, "BACK", new Vector2(0, -380), new Vector2(420, 140), ShowTitle);
+
+        resultPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        resultText = UIBuilder.Label(resultPanel.transform, "", 44, Center, new Vector2(0, 150), new Vector2(1500, 420));
+        UIBuilder.MenuButton(resultPanel.transform, "COPY RESULT", new Vector2(-340, -260), new Vector2(480, 140), CopyResult);
+        UIBuilder.MenuButton(resultPanel.transform, "BACK TO TITLE", new Vector2(340, -260), new Vector2(560, 140), ShowTitle);
+
+        eventPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        eventTitleText = UIBuilder.Label(eventPanel.transform, "", 64, Center, new Vector2(0, 330), new Vector2(1400, 120));
+        eventBodyText = UIBuilder.Label(eventPanel.transform, "", 40, Center, new Vector2(0, 120), new Vector2(1500, 300));
+        eventButtonA = UIBuilder.MenuButton(eventPanel.transform, "A", new Vector2(0, -60), new Vector2(1100, 140), () => ChooseEvent(0));
+        eventButtonB = UIBuilder.MenuButton(eventPanel.transform, "B", new Vector2(0, -230), new Vector2(1100, 140), () => ChooseEvent(1));
+        eventContinueButton = UIBuilder.MenuButton(eventPanel.transform, "CONTINUE", new Vector2(0, -230), new Vector2(520, 140), ContinueFromEvent).gameObject;
+        eventContinueButton.SetActive(false);
+    }
+
+    void SetOnly(GameObject active)
+    {
+        titlePanel.SetActive(active == titlePanel);
+        creationPanel.SetActive(active == creationPanel);
+        storyPanel.SetActive(active == storyPanel);
+        reportPanel.SetActive(active == reportPanel);
+        fixturesPanel.SetActive(active == fixturesPanel);
+        squadPanel.SetActive(active == squadPanel);
+        quickPanel.SetActive(active == quickPanel);
+        hud.SetActive(active == hud);
+        resultPanel.SetActive(active == resultPanel);
+        recordsPanel.SetActive(active == recordsPanel);
+        if (eventPanel != null) eventPanel.SetActive(active == eventPanel);
+        if (settingsPanel != null) settingsPanel.SetActive(active == settingsPanel);
+
+        // The screen stays on only during a match, so menus still let the phone sleep.
+        Screen.sleepTimeout = active == hud ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
+    }
+
+    void ShowSettings()
+    {
+        RefreshSettingsText();
+        SetOnly(settingsPanel);
+    }
+
+    void ToggleSetting(int which)
+    {
+        if (which == 0) Settings.Music = !Settings.Music;
+        else if (which == 1) Settings.Sound = !Settings.Sound;
+        else if (which == 2) Settings.Vibration = !Settings.Vibration;
+        else
+        {
+            Settings.LowEnd = !Settings.LowEnd;
+            Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+        }
+        sfx?.ApplySettings();
+        RefreshSettingsText();
+    }
+
+    void RefreshSettingsText() => settingsText.text = Settings.Summary;
+
+    void ShowRecords()
+    {
+        recordsText.text = Records.Text();
+        SetOnly(recordsPanel);
+    }
+
+    // Only touches the UI when something changed, so the game doesn't build new strings every frame.
+    int hudYourScore = -1, hudTheirScore = -1, hudSeconds = -1;
+    string hudInstruction, hudEvent;
+    bool hudTagShown, hudTackleShown;
+    bool hudButtonsSet;
+
+    void RefreshHud()
+    {
+        if (match.YourScore != hudYourScore || match.TheirScore != hudTheirScore)
+        {
+            hudYourScore = match.YourScore;
+            hudTheirScore = match.TheirScore;
+            scoreText.text = quickMode
+                ? $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
+                : $"Round {career.RoundNumber} of {Tournament.TotalMatches}    YOU {hudYourScore} - {hudTheirScore} {career.CurrentOpponent.City.ToUpper()}";
+        }
+
+        if (match.Instruction != hudInstruction)
+        {
+            hudInstruction = match.Instruction;
+            infoText.text = hudInstruction;
+        }
+
+        if (match.LastEvent != hudEvent)
+        {
+            hudEvent = match.LastEvent;
+            eventText.text = hudEvent;
+        }
+
+        bool yourRaid = match.Phase == MatchPhase.YourRaid;
+        bool theirRaid = match.Phase == MatchPhase.TheirRaid;
+        bool inRaid = yourRaid || theirRaid;
+
+        int seconds = inRaid ? Mathf.CeilToInt(match.RaidTimeLeft) : -2;
+        int bars = inRaid ? Mathf.Clamp(Mathf.CeilToInt(match.BreathFraction * 10f), 0, 10) : 0;
+        int key = inRaid ? seconds * 11 + bars : -2;
+        if (key != hudSeconds)
+        {
+            hudSeconds = key;
+            timerText.text = inRaid ? BreathText(seconds, bars) : "";
+        }
+
+        if (!hudButtonsSet || yourRaid != hudTagShown || theirRaid != hudTackleShown)
+        {
+            hudButtonsSet = true;
+            hudTagShown = yourRaid;
+            hudTackleShown = theirRaid;
+            tagButton.SetActive(yourRaid);
+            feintButton.SetActive(yourRaid);
+            tackleButton.SetActive(theirRaid);
+        }
+
+        bool formation = match.Phase == MatchPhase.Formation;
+        if (formation != formationPanel.activeSelf) formationPanel.SetActive(formation);
+    }
+
+    void ChooseFormation(DefenceFormation f)
+    {
+        if (match != null) match.ChooseFormation(f);
+    }
+
+    // Breath meter as text: ten cells that empty during a raid.
+    static string BreathText(int seconds, int bars) =>
+        "Breath [" + new string('#', bars) + new string('-', 10 - bars) + "] " + seconds + "s";
+
+    // ---------- Flow ----------
+
+    void ShowTitle()
+    {
+        matchEnded = true;
+        Time.timeScale = 1f;
+        sfx?.StopCrowd();
+        match?.Dispose();
+        match = null;
+        career = null;
+        quickMode = false;
+        continueButton.SetActive(SaveSystem.HasSave);
+        SetOnly(titlePanel);
+    }
+
+    void CreateCareer()
+    {
+        Reroll();
+        SetOnly(creationPanel);
+    }
+
+    void Reroll()
+    {
+        pending = new Tournament(TNData.RandomPersonName(), TNData.RandomVillage(), TNData.Pick(TNData.Cities));
+        creationText.text =
+            $"Name: {pending.PlayerName}\n" +
+            $"Village: {pending.Village}\n" +
+            $"Team: {pending.Home.Name}\n" +
+            $"Manager: {pending.Home.Manager}\n" +
+            $"Coach: {pending.Home.Coach}\n\n" +
+            $"{Tournament.TotalMatches} matches. One champion.";
+    }
+
+    void StartCareer()
+    {
+        career = pending;
+        SaveSystem.Save(career);
+        ShowStory(Story.Intro(career), () => ShowStory(Story.Tutorial,
+            () => ShowSquad(() => ShowStory(Story.Briefing(career), StartMatch))));
+    }
+
+    void ContinueCareer()
+    {
+        career = SaveSystem.Load();
+        if (career == null || career.Finished || !career.IsValid)
+        {
+            SaveSystem.Delete();
+            ShowTitle();
+            return;
+        }
+        ShowStory(Story.Briefing(career), StartMatch);
+    }
+
+    void StartMatch()
+    {
+        match?.Dispose();
+        quickMode = false;
+        match = new Match(career.Raider, career.Defender, career.CurrentOpponent.Name, career.Difficulty * career.MoraleFactor,
+            Scouting.WeakIndex(career.CurrentOpponent));
+        match.OnEvent = OnMatchEvent;
+        sfx.StartCrowd();
+        matchEnded = false;
+
+        // Reset the HUD cache so the new match's text is drawn.
+        hudYourScore = -1;
+        hudTheirScore = -1;
+        hudSeconds = -1;
+        hudInstruction = null;
+        hudEvent = null;
+        hudButtonsSet = false;
+        SetOnly(hud);
+    }
+
+    void ShowQuickMenu()
+    {
+        SetOnly(quickPanel);
+    }
+
+    // A one-off match with random squads. Nothing is saved, and the career is not touched.
+    void StartQuickMatch(float difficulty)
+    {
+        // First time only: show the tutorial, then start the same match.
+        if (PlayerPrefs.GetInt(GuideKey, 0) == 0)
+        {
+            PlayerPrefs.SetInt(GuideKey, 1);
+            PlayerPrefs.Save();
+            ShowStory(Story.Tutorial, () => StartQuickMatch(difficulty));
+            return;
+        }
+
+        career = null;
+        quickMode = true;
+        quickOpponentCity = TNData.Pick(TNData.Cities);
+        Team opponent = Team.Create(quickOpponentCity, 3);
+
+        match?.Dispose();
+        match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty);
+        match.OnEvent = OnMatchEvent;
+        sfx.StartCrowd();
+        matchEnded = false;
+
+        hudYourScore = -1;
+        hudTheirScore = -1;
+        hudSeconds = -1;
+        hudInstruction = null;
+        hudEvent = null;
+        hudButtonsSet = false;
+        SetOnly(hud);
+    }
+
+    void EndMatch()
+    {
+        matchEnded = true;
+        Time.timeScale = 1f;
+        sfx.StopCrowd();
+
+        if (quickMode)
+        {
+            Records.AddMatch(match, match.YourScore > match.TheirScore);
+            ShowReport(ShowTitle);
+            return;
+        }
+
+        bool won = match.YourScore > match.TheirScore;
+        string[] outro = Story.Outro(career, won, match.YourScore, match.TheirScore);
+        career.RecordResult(won, match.YourScore, match.TheirScore);
+        Records.AddMatch(match, won);
+
+        if (career.Finished)
+        {
+            Records.AddSeason(career.Champion);
+            SaveSystem.Delete();
+            ShowStory(outro, ShowResult);
+        }
+        else
+        {
+            SaveSystem.Save(career);
+            ShowStory(outro, () => ShowReport(() => ShowEvent(() => ShowFixtures(() => ShowSquad(
+                () => ShowStory(Story.Briefing(career), StartMatch))))));
+        }
+    }
+
+    void ShowReport(System.Action next)
+    {
+        reportText.text = match.ReportText();
+        reportNext = next;
+        SetOnly(reportPanel);
+    }
+
+    void ContinueFromReport()
+    {
+        System.Action next = reportNext;
+        reportNext = null;
+        next?.Invoke();
+    }
+
+    void ShowFixtures(System.Action next)
+    {
+        fixturesText.text = career.FixturesText();
+        fixturesNext = next;
+        SetOnly(fixturesPanel);
+    }
+
+    void ContinueFromFixtures()
+    {
+        System.Action next = fixturesNext;
+        fixturesNext = null;
+        next?.Invoke();
+    }
+
+    void ShowSquad(System.Action next)
+    {
+        squadNext = next;
+        RefreshSquad();
+        SetOnly(squadPanel);
+    }
+
+    void RefreshSquad()
+    {
+        var sb = new System.Text.StringBuilder();
+        string points = career.TrainingPoints > 0
+            ? $"Training points: {career.TrainingPoints}   (training applies to the captain)"
+            : "No training points left. Win or play a match to earn more.";
+        sb.AppendLine(points + $"   Money: Rs {career.Money}");
+        sb.AppendLine();
+
+        var lineup = career.Lineup();
+        for (int i = 0; i < Tournament.Starters; i++)
+        {
+            PlayerData p = lineup[i];
+            PlayerData regular = career.Squad[i];
+            string captainTag = i == career.Captain ? "  [CAPTAIN]" : "";
+            string subTag = p != regular ? "  [SUB for injured]" : "";
+            string injuryTag = regular.Injured ? "  [INJURED]" : "";
+            sb.AppendLine($"{p.Name}{captainTag}{subTag}{injuryTag}   {p.Role}");
+            sb.AppendLine($"SPD {p.Speed}   BRE {p.Breath}   STR {p.Strength}   RAI {p.Raid}   DEF {p.Defence}");
+        }
+        squadText.text = sb.ToString();
+    }
+
+    void TrainStat(StatType s)
+    {
+        career.Train(s);
+        RefreshSquad();
+    }
+
+    void CycleCaptain()
+    {
+        career.CycleCaptain();
+        RefreshSquad();
+    }
+
+    void ContinueFromSquad()
+    {
+        SaveSystem.Save(career);
+        System.Action next = squadNext;
+        squadNext = null;
+        next?.Invoke();
+    }
+
+    void ShowResult()
+    {
+        string[] ending = Story.Ending(career);
+        resultBody = ending[0] + "\n" + ending[1] + "\n\n" + career.Home.Name + "\n" +
+            $"Wins {career.Wins}   Losses {career.Losses}";
+        resultText.text = resultBody;
+        SetOnly(resultPanel);
+    }
+
+    // Copies a one-line season summary to the clipboard, so the player can share it themselves.
+    void CopyResult()
+    {
+        if (career == null) return;
+        GUIUtility.systemCopyBuffer = Story.ShareCard(career);
+        resultText.text = resultBody + "\n\nCopied. Paste it into any app to share.";
+    }
+
+    // Between matches: a village choice. Each option changes money, morale or training.
+    void ShowEvent(System.Action next)
+    {
+        currentEvent = VillageEvent.Pick();
+        eventNext = next;
+        eventTitleText.text = currentEvent.Title;
+        eventBodyText.text = currentEvent.Text;
+        eventButtonA.GetComponentInChildren<Text>().text = currentEvent.Labels[0];
+        eventButtonB.GetComponentInChildren<Text>().text = currentEvent.Labels[1];
+        SetEventChoices(true);
+        SetOnly(eventPanel);
+    }
+
+    void ChooseEvent(int option)
+    {
+        if (currentEvent == null || career == null) return;
+        string result = VillageEvent.Apply(career, currentEvent, option);
+        SaveSystem.Save(career);
+        eventBodyText.text = result + $"\n\nMoney: Rs {career.Money}     Morale: {career.Morale}/100";
+        SetEventChoices(false);
+    }
+
+    void SetEventChoices(bool choosing)
+    {
+        eventButtonA.gameObject.SetActive(choosing);
+        eventButtonB.gameObject.SetActive(choosing);
+        eventContinueButton.SetActive(!choosing);
+    }
+
+    void ContinueFromEvent()
+    {
+        currentEvent = null;
+        System.Action next = eventNext;
+        eventNext = null;
+        next?.Invoke();
+    }
+
+    void ShowStory(string[] lines, System.Action done)
+    {
+        SetOnly(storyPanel);
+        storyLines = lines;
+        storyIndex = 0;
+        storyDone = done;
+        storyText.text = lines[0];
+    }
+
+    void NextStoryLine()
+    {
+        storyIndex++;
+        if (storyIndex < storyLines.Length)
+        {
+            storyText.text = storyLines[storyIndex];
+            return;
+        }
+        System.Action done = storyDone;
+        storyDone = null;
+        done?.Invoke();
+    }
+}

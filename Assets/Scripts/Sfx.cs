@@ -1,0 +1,139 @@
+using UnityEngine;
+
+public enum SfxType { Whistle, Tag, Tackle, Score }
+
+// Sound effects and crowd noise, generated in code so no audio files are needed.
+public class Sfx
+{
+    const int Rate = 22050;
+
+    readonly AudioSource oneShot;
+    readonly AudioSource ambience;
+    readonly AudioSource music;
+    readonly AudioClip whistle, tag, tackle, score, crowd;
+
+    public Sfx(AudioSource oneShot, AudioSource ambience, AudioSource music)
+    {
+        this.oneShot = oneShot;
+        this.ambience = ambience;
+        this.music = music;
+
+        whistle = Make("whistle", 0.5f, t =>
+            Mathf.Sin(2f * Mathf.PI * (2400f + 80f * Mathf.Sin(2f * Mathf.PI * 30f * t)) * t) * Mathf.Exp(-t * 4f));
+        tag = Make("tag", 0.12f, t =>
+            Mathf.Sin(2f * Mathf.PI * 880f * t) * Mathf.Exp(-t * 25f));
+        tackle = Make("tackle", 0.25f, t =>
+            (Random.value * 2f - 1f) * Mathf.Exp(-t * 14f));
+        score = Make("score", 0.6f, t =>
+            (Mathf.Sin(2f * Mathf.PI * 660f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 990f * t)) * Mathf.Exp(-t * 3f));
+
+        float state = 0f;
+        crowd = Make("crowd", 4f, t =>
+        {
+            state = state * 0.97f + (Random.value * 2f - 1f) * 0.03f;
+            return state;
+        });
+
+        ambience.clip = crowd;
+        ambience.loop = true;
+        ambience.volume = 0.15f;
+
+        music.clip = MakeMusic();
+        music.loop = true;
+        music.volume = 0.22f;
+    }
+
+    // Background loop. Plays from launch on every screen.
+    public void StartMusic()
+    {
+        if (!music.isPlaying) music.Play();
+        ApplySettings();
+    }
+
+    // Mutes music or sound effects to match the settings screen.
+    public void ApplySettings()
+    {
+        music.mute = !Settings.Music;
+        oneShot.mute = !Settings.Sound;
+        ambience.mute = !Settings.Sound;
+    }
+
+    // A 4-bar loop built in code: bass pulse, kick, hi-hat, and a short lead line.
+    // Tempo and key are picked at random each time the game starts, so every session sounds a little different.
+    static AudioClip MakeMusic()
+    {
+        float beat = 60f / Random.Range(100f, 124f);
+        float baseFreq = 330f * Mathf.Pow(2f, Random.Range(0, 12) / 12f);
+        int[] scale = { 0, 3, 5, 7, 10, 12 };             // minor pentatonic steps, in semitones
+        int[] lead = { 0, -1, 2, -1, 3, 4, 2, -1, 1, -1, 2, -1, 0, -1, -1, -1 }; // eighth-note slots, two bars
+        int[] bassBars = { 0, 5, 7, 3 };                  // chord roots for each bar, in semitones
+        float seconds = 16f * beat;
+
+        return Make("music", seconds, t =>
+        {
+            float b = t / beat;                           // position in beats
+            int bar = (int)(b / 4f) % 4;
+            float inBeat = (b % 1f) * beat;               // seconds since the last beat
+
+            // Kick on every beat.
+            float kick = Mathf.Sin(2f * Mathf.PI * (50f + 80f * Mathf.Exp(-inBeat * 30f)) * inBeat)
+                         * Mathf.Exp(-inBeat * 12f) * 0.35f;
+
+            // Bass pluck on every beat, following the chord of the bar.
+            float bassFreq = baseFreq * 0.5f * Mathf.Pow(2f, bassBars[bar] / 12f);
+            float bass = Mathf.Sin(2f * Mathf.PI * bassFreq * inBeat) * Mathf.Exp(-inBeat * 4f) * 0.25f;
+
+            // Hi-hat on every eighth note.
+            float eighthLocal = (b * 2f % 1f) * beat * 0.5f;
+            float hat = (Random.value * 2f - 1f) * Mathf.Exp(-eighthLocal * 80f) * 0.08f;
+
+            // Lead line: the second half of the loop is up one step.
+            int eighth = (int)(b * 2f) % 32;
+            int slot = lead[eighth % 16];
+            float melody = 0f;
+            if (slot >= 0)
+            {
+                int degree = slot + (eighth >= 16 ? 1 : 0);
+                float freq = baseFreq * Mathf.Pow(2f, scale[degree] / 12f);
+                float x = 2f * Mathf.PI * freq * eighthLocal;
+                melody = (Mathf.Sin(x) + 0.3f * Mathf.Sin(2f * x)) * Mathf.Exp(-eighthLocal * 6f) * 0.12f;
+            }
+
+            return kick + bass + hat + melody;
+        });
+    }
+
+    public void Play(SfxType type)
+    {
+        switch (type)
+        {
+            case SfxType.Whistle: oneShot.PlayOneShot(whistle); break;
+            case SfxType.Tag: oneShot.PlayOneShot(tag); break;
+            case SfxType.Tackle: oneShot.PlayOneShot(tackle); break;
+            case SfxType.Score: oneShot.PlayOneShot(score); break;
+        }
+    }
+
+    public void StartCrowd()
+    {
+        if (!ambience.isPlaying) ambience.Play();
+    }
+
+    public void StopCrowd()
+    {
+        ambience.Stop();
+    }
+
+    // Builds a mono clip from a function of time (in seconds).
+    static AudioClip Make(string name, float seconds, System.Func<float, float> sample)
+    {
+        int n = Mathf.Max(1, (int)(seconds * Rate));
+        var data = new float[n];
+        for (int i = 0; i < n; i++)
+            data[i] = sample(i / (float)Rate) * 0.6f;
+
+        var clip = AudioClip.Create(name, n, 1, Rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+}
