@@ -119,6 +119,18 @@ public static class Settings
     // Captain style: calm starts each of your raids on SAFE; fiery starts them on ATTACK.
     public static bool CaptainFiery { get => GetFlag("set_captain", false); set => SetFlag("set_captain", value); }
 
+    // Accessibility: reduced motion stops shake, zoom and camera pans; high contrast makes text pure white.
+    public static bool ReduceMotion { get => GetFlag("set_reducemotion", false); set => SetFlag("set_reducemotion", value); }
+    public static bool HighContrast { get => GetFlag("set_contrast", false); set => SetFlag("set_contrast", value); }
+    // Slow-motion on every tackle, so the moment can be read.
+    public static bool TackleSlow { get => GetFlag("set_tackleslow", false); set => SetFlag("set_tackleslow", value); }
+    // Experienced players can switch off the one-time tips.
+    public static bool SkipTips { get => GetFlag("set_notips", false); set => SetFlag("set_notips", value); }
+
+    public static string ExtraSummary =>
+        $"Reduced motion {OnOff(ReduceMotion)}   High contrast {OnOff(HighContrast)}\n" +
+        $"Tackle slow-motion {OnOff(TackleSlow)}   Tips {(SkipTips ? "OFF" : "ON")}";
+
     static string OnOff(bool b) => b ? "ON" : "OFF";
 
     public static string Summary =>

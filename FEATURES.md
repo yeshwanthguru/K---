@@ -286,3 +286,35 @@ Not verified: nothing has been compiled. The toss, the half-time talk, the night
 Batch 5 notes: the off-season screen appears before each new season and has a rookie draft, transfer window, physio and stadium. Old saves load, but players from old saves start with contract 0 and renew or leave at the next season change.
 
 Not verified: nothing has been compiled. The off-season screen layout, the budget and headline text, and the balance of the money numbers (transfer prices, physio, stadium, travel, early-finish bonus) need a check on a phone.
+
+## Batch 6 of the 100-feature list (items 126 to 150)
+
+- [x] 126. Reduced motion: turns off screen shake, camera zoom and the camera pan (Settings, more page 3)
+- [x] 127. High contrast: all text on screen turns pure white (button labels keep their colour). Panel backgrounds are unchanged, so this is partial.
+- [ ] 128. Dyslexia-friendly font: skipped. It needs a licensed font file added to the project, which is not in this repo.
+- [x] 129. Crowd clap rhythm: claps come faster when the score is close. There are no chant words.
+- [x] 130. Scoreboard animation: the score pulses bigger on each change. It is a scale pulse, not a flip.
+- [x] 131. Commentary lines: short English lines appear in the subtitles on each event (text only; needs Subtitles on)
+- [ ] 132. Menu transition animations: skipped; not built in this batch.
+- [ ] 133. Stadium banners with team names: skipped; not built in this batch.
+- [ ] 134. Camera replay of big tackles: skipped. The tackle slow-motion option (147) and the existing super-raid replay cover part of this.
+- [ ] 135. Adaptive music in three layers: skipped. The music is one generated loop; layering needs separate tracks.
+- [x] 136. Victory fanfare: a short fanfare on every win and a longer one for a cup win
+- [x] 137. Confetti on a cup win: small coloured cubes that fall for a few seconds
+- [x] 138. Rotating tips on the title screen (Settings can switch them off, item 150)
+- [x] 139. Haptic pattern: scores give a double buzz; strong tackles keep the single buzz. Partial: there is no separate pattern for every event type.
+- [x] 140. Level-up chime when a stat is trained (one chime for all stats)
+- [ ] 141. Original splash screen and logo: skipped; needs artwork.
+- [ ] 142. App icon set for all sizes: skipped; needs image files made and set in Unity.
+- [x] 143. Credits screen (Settings, more page 3)
+- [ ] 144. Light and dark menu themes: skipped; the panels are built in code with fixed colours, and a light theme needs a full colour pass.
+- [ ] 145. Simple trophy model on the title screen: skipped; the title screen is a flat UI with no 3D scene.
+- [ ] 146. Player name badges on the court: skipped; players are not labelled by name on the court yet.
+- [x] 147. Slow-motion toggle for tackles (Settings, more page 3)
+- [x] 148. Photo mode: the pause menu is hidden for one frame and the screen is saved to the app's own storage (not the gallery)
+- [ ] 149. Weather visuals per court type: skipped; needs particle effects that cannot be checked without Unity.
+- [x] 150. Skip the tutorial pop-ups (Settings, more page 3, SKIP TIPS)
+
+Batch 6 notes: 14 items built, 3 of them partial (127, 130, 139). 11 skipped, each with its reason above. The new Settings page 3 is reached from the MORE button on the second settings page.
+
+Not verified: nothing has been compiled. The high-contrast text colour, the scoreboard pulse, the claps, the fanfare and chime volumes, the photo capture, and the slow-motion timing all need a check on a phone.

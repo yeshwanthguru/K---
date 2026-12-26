@@ -99,6 +99,7 @@ public class Game : MonoBehaviour
         sfx = new Sfx(gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>());
         sfx.StartMusic();
         BuildUI();
+        ApplyContrast();
         lastTextScale = Settings.TextScale;
         ShowTitle();
     }
@@ -106,6 +107,10 @@ public class Game : MonoBehaviour
     void Update()
     {
         UpdateShake();
+        Confetti.Tick(Time.unscaledDeltaTime);
+        if (scoreText != null) scoreText.transform.localScale = Vector3.one * (1f + 0.3f * scorePunch);
+        if (scorePunch > 0f) scorePunch = Mathf.Max(0f, scorePunch - Time.unscaledDeltaTime * 3f);
+        if (secondBuzz > 0f && (secondBuzz -= Time.unscaledDeltaTime) <= 0f && Settings.Vibration) Handheld.Vibrate();
         if (subtitleLeft > 0f && (subtitleLeft -= Time.unscaledDeltaTime) <= 0f) subtitleText.text = "";
         if (slowLeft > 0f)
         {
@@ -116,6 +121,14 @@ public class Game : MonoBehaviour
         if (slowLeft > 0f && Input.GetMouseButtonDown(0)) { slowLeft = 0f; Time.timeScale = 1f; } // tap to skip a slow-motion replay
         if (match == null || matchEnded || paused) return;
         if (match.TossOpen) return;
+        clapLeft -= Time.unscaledDeltaTime;
+        if (clapLeft <= 0f)
+        {
+            // The crowd chants faster when the score is close.
+            float closeness = 1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f);
+            clapLeft = Mathf.Lerp(1f, 0.55f, closeness);
+            sfx.PlayClap();
+        }
         if (quickMode && quickKind == 1)
         {
             timeAttackLeft -= Time.unscaledDeltaTime;
@@ -162,13 +175,14 @@ public class Game : MonoBehaviour
             case SfxType.Score:
                 Shake(0.25f, 0.4f);
                 Zoom(8f, 0.6f);
-                if (Settings.Vibration) Handheld.Vibrate();
+                if (Settings.Vibration) { Handheld.Vibrate(); secondBuzz = 0.25f; }
                 break;
             case SfxType.Tag:
                 Zoom(3f, 0.25f);
                 break;
             case SfxType.Tackle:
                 Shake(0.12f, 0.25f);
+                if (Settings.TackleSlow) { Time.timeScale = 0.5f; slowLeft = 0.9f; }
                 if (Settings.Vibration && Settings.StrongHaptics) Handheld.Vibrate();
                 break;
         }
@@ -177,14 +191,15 @@ public class Game : MonoBehaviour
     // Crowd and whistle cues written out, for anyone who needs them.
     void ShowSubtitle(SfxType type)
     {
-        subtitleText.text = type == SfxType.Whistle ? "(whistle)" : type == SfxType.Tag ? "(crowd: ooh!)"
+        string cue = type == SfxType.Whistle ? "(whistle)" : type == SfxType.Tag ? "(crowd: ooh!)"
             : type == SfxType.Tackle ? "(crowd: thud)" : "(crowd: ROAR!)";
+        subtitleText.text = Commentary.Pick(type) + "\n" + cue;
         subtitleLeft = 1.2f;
     }
 
     void Shake(float amount, float seconds)
     {
-        if (!Settings.ScreenShake) return;
+        if (!Settings.ScreenShake || Settings.ReduceMotion) return;
         shakeAmount = amount;
         shakeLeft = seconds;
     }
@@ -220,7 +235,7 @@ public class Game : MonoBehaviour
     // Where the camera rests: fixed, or panning gently toward the raider when camera follow is on.
     Vector3 CameraRest()
     {
-        float target = Settings.CameraFollow && match != null ? Mathf.Clamp(match.RaiderX * 0.5f, -4f, 4f) : 0f;
+        float target = Settings.CameraFollow && !Settings.ReduceMotion && match != null ? Mathf.Clamp(match.RaiderX * 0.5f, -4f, 4f) : 0f;
         restX = Mathf.Lerp(restX, target, Time.unscaledDeltaTime * 4f);
         return new Vector3(camBase.x + restX, camBase.y, camBase.z);
     }
@@ -238,7 +253,7 @@ public class Game : MonoBehaviour
     // A one-time tip, the first time the player meets a control. Never shown again on this phone.
     void Hint(string id, string text)
     {
-        if (hintsShown.Contains(id)) return;
+        if (Settings.SkipTips || hintsShown.Contains(id)) return;
         hintsShown.Add(id);
         if (PlayerPrefs.GetInt("hint_" + id, 0) == 1) return;
         PlayerPrefs.SetInt("hint_" + id, 1);
@@ -249,6 +264,7 @@ public class Game : MonoBehaviour
     // Narrows the lens for a short moment: used on tags, scores and all-outs.
     void Zoom(float amount, float seconds)
     {
+        if (Settings.ReduceMotion) return;
         zoomAmount = amount;
         zoomTotal = seconds;
         zoomLeft = seconds;
@@ -311,6 +327,7 @@ public class Game : MonoBehaviour
         UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
         challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
         statsLabel = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -515), new Vector2(1600, 40));
+        tipText = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -440), new Vector2(1600, 40));
         slotButton = UIBuilder.MenuButton(titlePanel.transform, "SLOT", new Vector2(0, 0), new Vector2(460, 110), CycleSlot);
         var slotRect = (RectTransform)slotButton.transform;
         slotRect.anchorMin = new Vector2(1f, 1f);
@@ -450,8 +467,26 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(settingsPage2.transform, "EXPORT SAVE", new Vector2(-300, -300), new Vector2(420, 130), ExportSave);
         UIBuilder.MenuButton(settingsPage2.transform, "IMPORT SAVE", new Vector2(300, -300), new Vector2(420, 130), ImportSave);
         importInput = MakeInputField(settingsPage2.transform, new Vector2(-300, -430), new Vector2(1000, 110), 0);
+        UIBuilder.MenuButton(settingsPage2.transform, "MORE", new Vector2(-700, -300), new Vector2(300, 130), ShowSettingsPage3);
         UIBuilder.MenuButton(settingsPage2.transform, "BACK", new Vector2(600, -430), new Vector2(420, 130), ShowSettings);
         settingsPage2.SetActive(false);
+
+        settingsPage3 = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(settingsPage3.transform, "Settings (accessibility)", 70, Center, new Vector2(0, 440), new Vector2(1400, 120));
+        settingsText3 = UIBuilder.Label(settingsPage3.transform, "", 34, Center, new Vector2(0, 250), new Vector2(1700, 200));
+        UIBuilder.MenuButton(settingsPage3.transform, "REDUCED MOTION", new Vector2(-600, -40), new Vector2(460, 130), () => ToggleSetting(15));
+        UIBuilder.MenuButton(settingsPage3.transform, "HIGH CONTRAST", new Vector2(0, -40), new Vector2(460, 130), () => ToggleSetting(16));
+        UIBuilder.MenuButton(settingsPage3.transform, "TACKLE SLOW-MO", new Vector2(600, -40), new Vector2(460, 130), () => ToggleSetting(17));
+        UIBuilder.MenuButton(settingsPage3.transform, "SKIP TIPS", new Vector2(-600, -170), new Vector2(460, 130), () => ToggleSetting(18));
+        UIBuilder.MenuButton(settingsPage3.transform, "CREDITS", new Vector2(0, -170), new Vector2(460, 130), ShowCredits);
+        UIBuilder.MenuButton(settingsPage3.transform, "BACK", new Vector2(600, -170), new Vector2(460, 130), ShowSettingsPage2);
+        settingsPage3.SetActive(false);
+
+        creditsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        UIBuilder.Label(creditsPanel.transform, "Credits", 70, Center, new Vector2(0, 400), new Vector2(1400, 120));
+        UIBuilder.Label(creditsPanel.transform, "Kabaddi: Tamil Nadu Cup\n" + "All code, sound effects and music are original, generated in code.\n" + "No licensed music, real players, kits, emblems or 3D models are used.\n" + "Teams, players and kits are fictional.\n" + "No ads, no tracking, no internet use. Works offline.", 34, Center, new Vector2(0, 80), new Vector2(1600, 420));
+        UIBuilder.MenuButton(creditsPanel.transform, "BACK", new Vector2(0, -330), new Vector2(460, 130), ShowSettingsPage3);
+        creditsPanel.SetActive(false);
 
         resultPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         resultText = UIBuilder.Label(resultPanel.transform, "", 34, Center, new Vector2(0, 170), new Vector2(1600, 460));
@@ -474,6 +509,8 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(pausePanel.transform, "QUIT TO TITLE", new Vector2(0, -240), new Vector2(560, 150), AskQuit);
         difficultyButton = UIBuilder.MenuButton(pausePanel.transform, "DIFFICULTY", new Vector2(-300, -400), new Vector2(520, 130), CycleDifficulty);
         handedButton = UIBuilder.MenuButton(pausePanel.transform, "HANDED", new Vector2(300, -400), new Vector2(520, 130), ToggleHanded);
+        UIBuilder.MenuButton(pausePanel.transform, "PHOTO", new Vector2(-600, -240), new Vector2(420, 150), TakePhoto);
+        pauseNote = UIBuilder.Label(pausePanel.transform, "", 30, Center, new Vector2(0, 185), new Vector2(1400, 50));
         pausePanel.SetActive(false);
 
         confirmPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.95f)).gameObject;
@@ -557,6 +594,8 @@ public class Game : MonoBehaviour
         if (eventPanel != null) eventPanel.SetActive(active == eventPanel);
         if (settingsPanel != null) settingsPanel.SetActive(active == settingsPanel);
         if (settingsPage2 != null) settingsPage2.SetActive(active == settingsPage2);
+        if (settingsPage3 != null) settingsPage3.SetActive(active == settingsPage3);
+        if (creditsPanel != null) creditsPanel.SetActive(active == creditsPanel);
         if (confirmPanel != null && active != confirmPanel && active != hud) confirmPanel.SetActive(false);
 
         // The screen stays on only during a match, so menus still let the phone sleep.
@@ -591,6 +630,10 @@ public class Game : MonoBehaviour
             case 12: Settings.CameraFollow = !Settings.CameraFollow; break;
             case 13: Settings.CyclePace(); break;
             case 14: Settings.CaptainFiery = !Settings.CaptainFiery; break;
+            case 15: Settings.ReduceMotion = !Settings.ReduceMotion; break;
+            case 16: Settings.HighContrast = !Settings.HighContrast; ApplyContrast(); break;
+            case 17: Settings.TackleSlow = !Settings.TackleSlow; break;
+            case 18: Settings.SkipTips = !Settings.SkipTips; break;
         }
         sfx?.ApplySettings();
         RescaleText();
@@ -601,6 +644,7 @@ public class Game : MonoBehaviour
     {
         settingsText.text = Settings.Summary;
         if (settingsText2 != null) settingsText2.text = Settings.Summary + "\n" + saveNote;
+        if (settingsText3 != null) settingsText3.text = Settings.ExtraSummary;
     }
 
     void ShowSettingsPage2()
@@ -608,6 +652,14 @@ public class Game : MonoBehaviour
         RefreshSettingsText();
         SetOnly(settingsPage2);
     }
+
+    void ShowSettingsPage3()
+    {
+        RefreshSettingsText();
+        SetOnly(settingsPage3);
+    }
+
+    void ShowCredits() => SetOnly(creditsPanel);
 
     void ReplayTutorial() => ShowStory(Story.Tutorial, ShowSettings);
 
@@ -667,6 +719,10 @@ public class Game : MonoBehaviour
     string hudInstruction, hudEvent, hudTimeout, hudSub;
     bool hudTagShown, hudTackleShown;
     bool hudButtonsSet;
+    float clapLeft, scorePunch, secondBuzz;   // crowd clap timer, score punch, second vibration pulse
+    GameObject settingsPage3, creditsPanel;
+    Text settingsText3, pauseNote, tipText;
+    readonly System.Collections.Generic.Dictionary<Text, Color> savedTextColours = new System.Collections.Generic.Dictionary<Text, Color>();
 
     void RefreshHud()
     {
@@ -674,6 +730,7 @@ public class Game : MonoBehaviour
         {
             hudYourScore = match.YourScore;
             hudTheirScore = match.TheirScore;
+            scorePunch = 1f;
             sfx.SetCrowdLevel(Mathf.Max(1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f), match.RoarLevel / 5f));
             scoreText.text = quickMode
                 ? (gauntlet ? $"Gauntlet round {gauntletRound}    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
@@ -776,6 +833,40 @@ public class Game : MonoBehaviour
                 subButton.interactable = subsOpen;
             }
         }
+    }
+
+    // High contrast: text becomes pure white (button labels keep their own colour). Turning it off restores each colour.
+    void ApplyContrast()
+    {
+        foreach (Text t in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.GetComponentInParent<Button>() != null) continue;
+            if (Settings.HighContrast)
+            {
+                if (!savedTextColours.ContainsKey(t)) savedTextColours[t] = t.color;
+                t.color = Color.white;
+            }
+        }
+        if (!Settings.HighContrast)
+        {
+            foreach (var pair in savedTextColours)
+                if (pair.Key != null) pair.Key.color = pair.Value;
+            savedTextColours.Clear();
+        }
+    }
+
+    // Photo mode: hides the pause menu for one frame and saves the screen to the app's own storage.
+    void TakePhoto() => StartCoroutine(PhotoRoutine());
+
+    System.Collections.IEnumerator PhotoRoutine()
+    {
+        pausePanel.SetActive(false);
+        yield return new WaitForEndOfFrame();
+        string file = Application.persistentDataPath + "/kabaddi_photo_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
+        ScreenCapture.CaptureScreenshot(file);
+        yield return null;
+        pausePanel.SetActive(true);
+        pauseNote.text = "Photo saved in the app's storage (not your gallery).";
     }
 
     void TogglePause()
@@ -1025,6 +1116,7 @@ public class Game : MonoBehaviour
         drillIndex = -1;
         paused = false;
         if (pausePanel != null) pausePanel.SetActive(false);
+        if (tipText != null) tipText.text = "Tip: " + Tips.Next();
         gauntlet = false;
         continueButton.SetActive(SaveSystem.HasSave);
         slotButton.GetComponentInChildren<Text>().text = $"SLOT {SaveSystem.Slot + 1}: " + (SaveSystem.HasSave ? "SAVED" : "EMPTY");
@@ -1282,6 +1374,7 @@ public class Game : MonoBehaviour
         Time.timeScale = 1f;
         sfx.StopCrowd();
         ApplyLighting(false);
+        if (match.YourScore > match.TheirScore) sfx.PlayFanfare(false);
 
         if (quickMode)
         {
@@ -1347,6 +1440,7 @@ public class Game : MonoBehaviour
         {
             Records.AddSeason(career.Champion);
             Records.AddSeasonLog(career.ArchiveLine());
+            if (career.Champion) { sfx.PlayFanfare(true); Confetti.Burst(camTransform.position + camTransform.forward * 4f); }
             Board.RecordSeason(career.Wins);
             if (career.Champion)
             {
@@ -1439,6 +1533,7 @@ public class Game : MonoBehaviour
     void TrainStat(StatType s)
     {
         bool ok = career.Train(s);
+        if (ok) sfx.PlayLevelUp();
         squadNote = (ok ? "Trained. " : "Can't train that now. ") + StatInfo(s);
         RefreshSquad();
     }

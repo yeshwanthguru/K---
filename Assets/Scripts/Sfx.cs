@@ -13,6 +13,7 @@ public class Sfx
     readonly AudioSource village;
     readonly AudioClip[] whistles;
     readonly AudioClip tag, tackle, score, crowd, villageClip;
+    readonly AudioClip clap, fanfare, fanfareBig, levelUp;
 
     public Sfx(AudioSource oneShot, AudioSource ambience, AudioSource music, AudioSource village = null)
     {
@@ -34,6 +35,11 @@ public class Sfx
             (Random.value * 2f - 1f) * Mathf.Exp(-t * 14f));
         score = Make("score", 0.6f, t =>
             (Mathf.Sin(2f * Mathf.PI * 660f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 990f * t)) * Mathf.Exp(-t * 3f));
+
+        clap = Make("clap", 0.09f, t => (Random.value * 2f - 1f) * Mathf.Exp(-t * 60f) * 0.7f);
+        fanfare = Make("fanfare", 1.2f, t => Note(t, 0.25f, FanfareNotes));
+        fanfareBig = Make("fanfarebig", 2.2f, t => Note(t, 0.25f, FanfareNotesBig));
+        levelUp = Make("levelup", 0.5f, t => Note(t, 0.12f, LevelUpNotes));
 
         float state = 0f;
         crowd = Make("crowd", 4f, t =>
@@ -143,6 +149,24 @@ public class Sfx
             case SfxType.Score: oneShot.PlayOneShot(score, Settings.EffectsVolume); break;
         }
     }
+
+    static readonly float[] FanfareNotes = { 523f, 659f, 784f, 1046f };
+    static readonly float[] FanfareNotesBig = { 523f, 659f, 784f, 1046f, 1046f, 1175f, 1318f, 1568f };
+    static readonly float[] LevelUpNotes = { 660f, 880f, 1320f };
+
+    // Plays notes one after another, each fading out, for a short fanfare or chime.
+    static float Note(float t, float gap, float[] freqs)
+    {
+        int i = (int)(t / gap);
+        if (i >= freqs.Length) return 0f;
+        float local = t - i * gap;
+        return Mathf.Sin(2f * Mathf.PI * freqs[i] * local) * Mathf.Exp(-local * 6f);
+    }
+
+    // Crowd clap for the chant rhythm, a victory fanfare, and a chime for a stat level-up.
+    public void PlayClap() => oneShot.PlayOneShot(clap, Settings.EffectsVolume * 0.5f);
+    public void PlayFanfare(bool big) => oneShot.PlayOneShot(big ? fanfareBig : fanfare, Settings.EffectsVolume);
+    public void PlayLevelUp() => oneShot.PlayOneShot(levelUp, Settings.EffectsVolume);
 
     public void StartCrowd()
     {
