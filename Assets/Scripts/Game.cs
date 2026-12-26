@@ -20,6 +20,8 @@ public class Game : MonoBehaviour
     bool gauntlet;
     int gauntletRound;
     Text streakText;
+    Text statsLabel;
+    string squadNote = "";
     GameObject huddleSubButton, planButton, callButton;
     string hudStreak, hudPlan, hudRaiderSub;
     GameObject pausePanel, practicePanel;
@@ -238,6 +240,7 @@ public class Game : MonoBehaviour
         UIBuilder.Label(titlePanel.transform, "KABADDI", 140, Center, new Vector2(0, 260), new Vector2(1400, 220));
         UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
         challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
+        statsLabel = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -515), new Vector2(1600, 40));
         UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(-300, -60), new Vector2(420, 150), CreateCareer);
         UIBuilder.MenuButton(titlePanel.transform, "GAUNTLET", new Vector2(300, -60), new Vector2(420, 150), StartGauntlet);
         continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-560, -230), new Vector2(420, 150), ContinueCareer).gameObject;
@@ -249,7 +252,7 @@ public class Game : MonoBehaviour
 
         recordsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(recordsPanel.transform, "Record Book", 70, Center, new Vector2(0, 380), new Vector2(1400, 120));
-        recordsText = UIBuilder.Label(recordsPanel.transform, "", 46, Center, new Vector2(0, 40), new Vector2(1500, 480));
+        recordsText = UIBuilder.Label(recordsPanel.transform, "", 34, Center, new Vector2(0, 40), new Vector2(1600, 520));
         UIBuilder.MenuButton(recordsPanel.transform, "BACK", new Vector2(0, -330), new Vector2(420, 140), ShowTitle);
 
         quickPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -290,6 +293,10 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(squadPanel.transform, "DEFENCE", new Vector2(640, -130), new Vector2(290, 110), () => TrainStat(StatType.Defence));
         UIBuilder.MenuButton(squadPanel.transform, "NEXT CAPTAIN", new Vector2(-300, -300), new Vector2(420, 130), CycleCaptain);
         UIBuilder.MenuButton(squadPanel.transform, "CONTINUE", new Vector2(300, -300), new Vector2(420, 130), ContinueFromSquad);
+        UIBuilder.MenuButton(squadPanel.transform, "BUY PLAYER (Rs 300)", new Vector2(-300, -440), new Vector2(480, 120),
+            () => { squadNote = career.BuyPlayer(); RefreshSquad(); });
+        UIBuilder.MenuButton(squadPanel.transform, "RETIRE + MENTOR", new Vector2(300, -440), new Vector2(480, 120),
+            () => { squadNote = career.RetireAndMentor(); RefreshSquad(); });
 
         hud = UIBuilder.Fill(canvas).gameObject;
         scoreText = UIBuilder.Label(hud.transform, "", 60, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1600, 100));
@@ -308,7 +315,7 @@ public class Game : MonoBehaviour
         feintButton = UIBuilder.ActionButton(hud.transform, "FEINT", new Vector2(1f, 0f), new Vector2(-540, 160), new Vector2(260, 200),
             () => { if (match != null) match.PressFeint(); }).gameObject;
         UIBuilder.ActionButton(hud.transform, "PAUSE", new Vector2(0f, 1f), new Vector2(130, -70), new Vector2(220, 100), TogglePause);
-        streakText = UIBuilder.Label(hud.transform, "", 30, new Vector2(0f, 1f), new Vector2(20, -150), new Vector2(760, 60));
+        streakText = UIBuilder.Label(hud.transform, "", 26, new Vector2(0f, 1f), new Vector2(20, -150), new Vector2(900, 110));
         streakText.alignment = TextAnchor.MiddleLeft;
         huddleSubButton = UIBuilder.ActionButton(hud.transform, "SUB RAIDER", new Vector2(0.5f, 0f), new Vector2(-300, 420), new Vector2(300, 120),
             () => SubstituteRaider()).gameObject;
@@ -337,10 +344,11 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(settingsPanel.transform, "SOUND", new Vector2(0, -60), new Vector2(460, 150), () => ToggleSetting(1));
         UIBuilder.MenuButton(settingsPanel.transform, "VIBRATION", new Vector2(600, -60), new Vector2(460, 150), () => ToggleSetting(2));
         UIBuilder.MenuButton(settingsPanel.transform, "LOW-END MODE", new Vector2(0, -210), new Vector2(560, 140), () => ToggleSetting(3));
+        UIBuilder.MenuButton(settingsPanel.transform, "KIT COLOUR", new Vector2(600, -210), new Vector2(420, 140), () => ToggleSetting(4));
         UIBuilder.MenuButton(settingsPanel.transform, "BACK", new Vector2(0, -380), new Vector2(420, 140), ShowTitle);
 
         resultPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
-        resultText = UIBuilder.Label(resultPanel.transform, "", 44, Center, new Vector2(0, 150), new Vector2(1500, 420));
+        resultText = UIBuilder.Label(resultPanel.transform, "", 34, Center, new Vector2(0, 170), new Vector2(1600, 460));
         UIBuilder.MenuButton(resultPanel.transform, "COPY RESULT", new Vector2(-340, -260), new Vector2(480, 140), CopyResult);
         UIBuilder.MenuButton(resultPanel.transform, "BACK TO TITLE", new Vector2(340, -260), new Vector2(560, 140), ShowTitle);
         UIBuilder.MenuButton(resultPanel.transform, "NEXT SEASON", new Vector2(0, -420), new Vector2(560, 140), StartNextSeason);
@@ -418,6 +426,7 @@ public class Game : MonoBehaviour
         if (which == 0) Settings.Music = !Settings.Music;
         else if (which == 1) Settings.Sound = !Settings.Sound;
         else if (which == 2) Settings.Vibration = !Settings.Vibration;
+        else if (which == 4) Settings.CycleKit();
         else
         {
             Settings.LowEnd = !Settings.LowEnd;
@@ -431,7 +440,7 @@ public class Game : MonoBehaviour
 
     void ShowRecords()
     {
-        recordsText.text = Records.Text();
+        recordsText.text = Records.Text() + "\n" + Achievements.Text();
         SetOnly(recordsPanel);
     }
 
@@ -500,7 +509,8 @@ public class Game : MonoBehaviour
             string raiderSub = subsOpen ? $"SUB RAIDER ({match.SubsLeft})" : "NO SUBS";
             if (raiderSub != hudRaiderSub) { hudRaiderSub = raiderSub; huddleSubButton.GetComponentInChildren<Text>().text = raiderSub; }
         }
-        string streak = $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}";
+        string streak = $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}" +
+            (quickMode ? "" : $"\n{match.WeatherName} weather, {match.CourtName} court");
         if (streak != hudStreak) { hudStreak = streak; streakText.text = streak; }
 
         bool formation = match.Phase == MatchPhase.Formation;
@@ -555,8 +565,7 @@ public class Game : MonoBehaviour
             drillButtons[i].GetComponentInChildren<Text>().text = d.Title + (done ? "  (passed)" : "");
             sb.AppendLine(d.Title + ": " + d.Goal);
         }
-        practiceText.text = sb.ToString() + "
-Each drill is one short match. Passing one saves it.";
+        practiceText.text = sb.ToString() + "\nEach drill is one short match. Passing one saves it.";
         SetOnly(practicePanel);
     }
 
@@ -592,9 +601,7 @@ Each drill is one short match. Passing one saves it.";
         Drills.Drill d = Drills.All[drillIndex];
         bool passed = Drills.Met(d, match);
         if (passed) Drills.MarkDone(d.Id);
-        return "
-
-" + (passed ? "DRILL PASSED: " : "DRILL NOT MET: ") + d.Title + ". " + d.Goal;
+        return "\n\n" + (passed ? "DRILL PASSED: " : "DRILL NOT MET: ") + d.Title + ". " + d.Goal;
     }
 
     void StartGauntlet()
@@ -644,7 +651,9 @@ Each drill is one short match. Passing one saves it.";
 
     void CycleDifficulty()
     {
-        Settings.Difficulty = (Settings.Difficulty + 1) % 3;
+        int next = (Settings.Difficulty + 1) % 3;
+        if (next == 2 && !Settings.HardUnlocked) next = 0; // hard waits for the first cup win
+        Settings.Difficulty = next;
         RefreshPauseOptions();
     }
 
@@ -740,6 +749,8 @@ Each drill is one short match. Passing one saves it.";
         if (c == 0) m.SetCourt("dry", 1f);
         else if (c == 1) m.SetCourt("wet", 0.92f);
         else m.SetCourt("muddy", 0.85f);
+        bool windy = Random.value < 0.25f; // one match in four is windy
+        m.SetWeather(windy ? "windy" : "clear", windy ? 0.85f : 1f);
     }
 
     // Huddle before your raid: bring the next fit bench player on to raid.
@@ -775,6 +786,7 @@ Each drill is one short match. Passing one saves it.";
         gauntlet = false;
         continueButton.SetActive(SaveSystem.HasSave);
         challengeLabel.text = Challenges.Describe();
+        statsLabel.text = Streak.Text() + "     " + Records.LifetimeText();
         SetOnly(titlePanel);
     }
 
@@ -787,6 +799,7 @@ Each drill is one short match. Passing one saves it.";
     void Reroll()
     {
         pending = new Tournament(TNData.RandomPersonName(), TNData.RandomVillage(), TNData.Pick(TNData.Cities));
+        pending.ApplyPrestige(Records.Book.prestige);
         creationText.text =
             $"Name: {pending.PlayerName}\n" +
             $"Village: {pending.Village}\n" +
@@ -818,6 +831,7 @@ Each drill is one short match. Passing one saves it.";
 
     void StartMatch()
     {
+        Streak.Touch();
         match?.Dispose();
         quickMode = false;
         drillIndex = -1;
@@ -832,6 +846,7 @@ Each drill is one short match. Passing one saves it.";
         matchEnded = false;
 
         ApplyCourt(match);
+        match.SetHomeAdvantage(career.HomeBonus);
         // Reset the HUD cache so the new match's text is drawn.
         hudYourScore = -1;
         hudTheirScore = -1;
@@ -903,6 +918,7 @@ Each drill is one short match. Passing one saves it.";
                 {
                     int cleared = gauntletRound - 1;
                     Records.AddGauntlet(cleared);
+                    if (cleared >= 5) Achievements.Grant("gauntlet5");
                     Board.RecordGauntlet(cleared);
                     gauntlet = false;
                     challengeNote = $"\n\nGAUNTLET OVER: {cleared} round(s) cleared.";
@@ -918,6 +934,7 @@ Each drill is one short match. Passing one saves it.";
             {
                 challengeNote = CheckChallenge(false);
                 Records.AddMatch(match, match.YourScore > match.TheirScore);
+                Achievements.Unlock(match, match.YourScore > match.TheirScore);
             }
             ShowReport(ShowTitle);
             return;
@@ -927,6 +944,7 @@ Each drill is one short match. Passing one saves it.";
         string[] outro = Story.Outro(career, won, match.YourScore, match.TheirScore);
         career.RecordResult(won, match.YourScore, match.TheirScore);
         Records.AddMatch(match, won);
+        Achievements.Unlock(match, won);
         challengeNote = CheckChallenge(true);
         challengeNote += career.AddRaiderXp(2 + match.RaidPoints);
 
@@ -934,14 +952,21 @@ Each drill is one short match. Passing one saves it.";
         {
             Records.AddSeason(career.Champion);
             Board.RecordSeason(career.Wins);
+            if (career.Champion)
+            {
+                Records.AddTrophy($"{career.TierName} {System.DateTime.Now.Year}");
+                Achievements.Grant("title");
+                if (career.Wins == Tournament.TotalMatches) Achievements.Grant("perfect");
+                if (career.Tier == 2) Records.AddPrestige();
+            }
             SaveSystem.Delete();
             ShowStory(outro, ShowResult);
         }
         else
         {
             SaveSystem.Save(career);
-            ShowStory(outro, () => ShowReport(() => ShowEvent(() => ShowFixtures(() => ShowSquad(
-                () => ShowStory(Story.Briefing(career), StartMatch))))));
+            ShowStory(outro, () => ShowReport(() => ShowEvent(() => ShowEvent(() => ShowFixtures(() => ShowSquad(
+                () => ShowStory(Story.Briefing(career), StartMatch)))), VillageEvent.Press(won))));
         }
     }
 
@@ -955,7 +980,7 @@ Each drill is one short match. Passing one saves it.";
 
     void ShowReport(System.Action next)
     {
-        reportText.text = match.ReportText() + challengeNote;
+        reportText.text = match.ReportText() + challengeNote + Achievements.TakeNote();
         challengeNote = "";
         reportNext = next;
         SetOnly(reportPanel);
@@ -985,6 +1010,7 @@ Each drill is one short match. Passing one saves it.";
     void ShowSquad(System.Action next)
     {
         squadNext = next;
+        squadNote = "";
         RefreshSquad();
         SetOnly(squadPanel);
     }
@@ -995,7 +1021,8 @@ Each drill is one short match. Passing one saves it.";
         string points = career.TrainingPoints > 0
             ? $"Training points: {career.TrainingPoints}   (training applies to the captain)"
             : "No training points left. Win or play a match to earn more.";
-        sb.AppendLine(points + $"   Money: Rs {career.Money}");
+        sb.AppendLine(points + $"   Money: Rs {career.Money}   Wages: Rs {career.WageBill} a match");
+        if (squadNote != "") sb.AppendLine(squadNote);
         sb.AppendLine();
 
         var lineup = career.Lineup();
@@ -1036,7 +1063,7 @@ Each drill is one short match. Passing one saves it.";
     {
         string[] ending = Story.Ending(career);
         resultBody = ending[0] + "\n" + ending[1] + "\n\n" + career.Home.Name + "\n" +
-            $"Wins {career.Wins}   Losses {career.Losses}";
+            $"Wins {career.Wins}   Losses {career.Losses}" + "\n" + career.SeasonCard() + Achievements.TakeNote();
         resultText.text = resultBody;
         SetOnly(resultPanel);
     }
@@ -1050,9 +1077,9 @@ Each drill is one short match. Passing one saves it.";
     }
 
     // Between matches: a village choice. Each option changes money, morale or training.
-    void ShowEvent(System.Action next)
+    void ShowEvent(System.Action next, VillageEvent e = null)
     {
-        currentEvent = VillageEvent.Pick();
+        currentEvent = e ?? VillageEvent.Pick();
         eventNext = next;
         eventTitleText.text = currentEvent.Title;
         eventBodyText.text = currentEvent.Text;

@@ -1,6 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// Personal bests kept on this device. Quick matches count too.
+// Personal bests and lifetime totals kept on this device. Quick matches count too.
 [System.Serializable]
 public class RecordBook
 {
@@ -11,6 +12,9 @@ public class RecordBook
     public int seasonsCompleted;
     public int championships;
     public int bestGauntlet;
+    public int lifetimeTags;
+    public int prestige;
+    public List<string> trophies = new List<string>();
 }
 
 public static class Records
@@ -26,6 +30,7 @@ public static class Records
             {
                 if (PlayerPrefs.HasKey(Key)) book = JsonUtility.FromJson<RecordBook>(PlayerPrefs.GetString(Key));
                 if (book == null) book = new RecordBook();
+                if (book.trophies == null) book.trophies = new List<string>();
             }
             return book;
         }
@@ -36,6 +41,7 @@ public static class Records
         RecordBook b = Book;
         b.matchesPlayed++;
         if (won) b.matchesWon++;
+        b.lifetimeTags += m.Tags;
         b.biggestRaid = Mathf.Max(b.biggestRaid, m.BiggestRaid);
         b.mostTagsInRaid = Mathf.Max(b.mostTagsInRaid, m.MostTagsInRaid);
         Save();
@@ -48,10 +54,29 @@ public static class Records
         Save();
     }
 
+    public static void AddTrophy(string label)
+    {
+        Book.trophies.Add(label);
+        Save();
+    }
+
+    // A state cup win lets the player start a new career with a head start.
+    public static void AddPrestige()
+    {
+        Book.prestige++;
+        Save();
+    }
+
     public static void AddGauntlet(int cleared)
     {
         Book.bestGauntlet = Mathf.Max(Book.bestGauntlet, cleared);
         Save();
+    }
+
+    public static string LifetimeText()
+    {
+        RecordBook b = Book;
+        return $"Lifetime: {b.matchesPlayed} matches, {b.lifetimeTags} tags";
     }
 
     static void Save()
@@ -63,11 +88,18 @@ public static class Records
     public static string Text()
     {
         RecordBook b = Book;
-        return
-            $"Biggest raid: {b.biggestRaid} points\n" +
-            $"Most tags in one raid: {b.mostTagsInRaid}\n" +
-            $"Matches won: {b.matchesWon} of {b.matchesPlayed}\n" +
-            $"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}\n" +
-            $"Best gauntlet: {b.bestGauntlet} rounds cleared";
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Biggest raid: {b.biggestRaid} points");
+        sb.AppendLine($"Most tags in one raid: {b.mostTagsInRaid}");
+        sb.AppendLine($"Matches won: {b.matchesWon} of {b.matchesPlayed}");
+        sb.AppendLine($"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}");
+        sb.AppendLine($"Best gauntlet: {b.bestGauntlet} rounds cleared    Prestige: {b.prestige}");
+        if (b.trophies.Count > 0)
+        {
+            sb.AppendLine("Trophy case:");
+            int from = Mathf.Max(0, b.trophies.Count - 8);
+            for (int i = from; i < b.trophies.Count; i++) sb.AppendLine("  " + b.trophies[i]);
+        }
+        return sb.ToString();
     }
 }

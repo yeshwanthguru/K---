@@ -11,6 +11,8 @@ public class VillageEvent
     public int[] Morale;
     public int[] Training;
     public int[] Heal;
+    public int[] Fans;
+    public int[] Sponsor;
 
     static VillageEvent Make(string title, string text,
         string labelA, string resultA, int moneyA, int moraleA, int trainA,
@@ -25,14 +27,16 @@ public class VillageEvent
             Money = new[] { moneyA, moneyB },
             Morale = new[] { moraleA, moraleB },
             Training = new[] { trainA, trainB },
-            Heal = new[] { 0, 0 }
+            Heal = new[] { 0, 0 },
+            Fans = new[] { 0, 0 },
+            Sponsor = new[] { 0, 0 }
         };
     }
 
     // A random event for the gap between two matches.
     public static VillageEvent Pick()
     {
-        switch (Random.Range(0, 8))
+        switch (Random.Range(0, 9))
         {
             case 0:
                 return Make("A sponsor visits",
@@ -71,12 +75,31 @@ public class VillageEvent
                     "Skip it (no change)", "The knocks stay with them.", 0, 0, 0);
                 physio.Heal = new[] { 1, 0 };
                 return physio;
+            case 8:
+                var deal = Make("A sponsor's offer",
+                    "A transport firm offers a deal: money only if the team wins its next match.",
+                    "Sign the deal (Rs 300 after a win)", "The logo goes on the bus. The deal is on the line.", 0, 0, 0,
+                    "Decline (no change)", "You keep your options open.", 0, 0, 0);
+                deal.Sponsor = new[] { 300, 0 };
+                return deal;
             default:
                 return Make("Dawn training",
                     "The old coaches invite you to train at sunrise on the riverbank.",
                     "Join the dawn session (-Rs 150, +1 training point)", "Cold water, sore legs, and a sharper body.", -150, 0, 1,
                     "Rest at home (+5 morale)", "You sleep in. Good for the mind, not for the legs.", 0, 5, 0);
         }
+    }
+
+    // The press conference after each match. Its options change morale and fans.
+    public static VillageEvent Press(bool won)
+    {
+        var e = Make(won ? "Press conference: after the win" : "Press conference: after the defeat",
+            won ? "A reporter asks about the win. What do you say?" : "A reporter asks what went wrong. What do you say?",
+            "Praise the squad (+3 morale, +2 fans)", "The squad reads the papers with a smile.", 0, 3, 0,
+            won ? "Credit the defence (+1 fans)" : "Blame the raiders (-3 morale)",
+            won ? "Your defenders are proud." : "The raiders are not happy.", 0, won ? 0 : -3, 0);
+        e.Fans = new[] { 2, won ? 1 : 0 };
+        return e;
     }
 
     // Applies one option to the career. A cost the team can't pay turns into the rest option instead.
@@ -91,6 +114,8 @@ public class VillageEvent
         t.AddMorale(e.Morale[option]);
         t.AddTraining(e.Training[option]);
         t.HealInjuries(e.Heal[option]);
+        t.AddFans(e.Fans[option]);
+        t.SetSponsor(e.Sponsor[option]);
         return e.Results[option];
     }
 }

@@ -58,6 +58,8 @@ public class Match
     public int BiggestRaid { get; private set; }
     public int MostTagsInRaid { get; private set; }
     public int ChainTags => yourChainTags;
+    public int Tags => yourTags;
+    public string WeatherName { get; private set; } = "clear";
     public int DefenceTackles => defenceTackles;
     public string Instruction { get; private set; } = "";
     public string LastEvent { get; private set; } = "";
@@ -82,6 +84,8 @@ public class Match
     bool callUsed;          // the captain's call is once per match
     int raidPlan;           // 0 balanced, 1 attack, 2 safe; set in your huddle
     float courtFactor = 1f; // raider speed on this court
+    float windSteer = 1f;   // raider steering in the wind
+    float homeBonus;        // home crowd bonus to your tackling
     float feintWindow;      // time left to press FEINT again for a double feint
     float humanTackleBase;  // your defender's tackle chance before any fatigue
     float tackleResistance;
@@ -140,7 +144,7 @@ public class Match
 
         for (int i = 0; i < 4; i++)
         {
-            yours[i] = new Player("You " + i, new Color(0.2f, 0.55f, 1f));
+            yours[i] = new Player("You " + i, Settings.KitColor);
             theirs[i] = new Player("Rival " + i, new Color(0.95f, 0.3f, 0.2f));
         }
         StartCountdown();
@@ -233,7 +237,7 @@ public class Match
     {
         if (Phase != MatchPhase.Formation || SubsLeft <= 0 || incoming == null) return false;
         SubsLeft--;
-        humanTackleBase = humanTackleChance = 0.5f + 0.04f * incoming.Defence;
+        humanTackleBase = humanTackleChance = 0.5f + 0.04f * incoming.Defence + homeBonus;
         LastEvent = $"SUB: {incoming.Name} comes on to defend. {SubsLeft} subs left.";
         return true;
     }
@@ -302,6 +306,21 @@ public class Match
     {
         CourtName = name;
         courtFactor = factor;
+    }
+
+    // Home crowd: your defence tackles a little better on home ground.
+    public void SetHomeAdvantage(float bonus)
+    {
+        homeBonus = bonus;
+        humanTackleBase += bonus;
+        humanTackleChance += bonus;
+    }
+
+    // Weather: wind slows your raider's steering a little.
+    public void SetWeather(string name, float steer)
+    {
+        WeatherName = name;
+        windSteer = steer;
     }
 
     // Huddle before your raid: cycle the plan (balanced, attack, safe).
@@ -469,7 +488,7 @@ public class Match
         float z = raider.Z;
         if (raiderIsHuman)
         {
-            z += LaneInput * SteerSpeed * dt;
+            z += LaneInput * SteerSpeed * windSteer * dt;
         }
         else
         {

@@ -45,7 +45,37 @@ public static class Settings
         set { PlayerPrefs.SetInt("set_lefthanded", value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
+    // Hard mode unlocks after the first cup win.
+    public static bool HardUnlocked => Records.Book.championships >= 1;
+
+    // Kit colours unlock as you win matches: one more every four wins, six in all.
+    public static readonly Color[] Kits =
+    {
+        new Color(0.2f, 0.55f, 1f), new Color(0.1f, 0.7f, 0.35f), new Color(0.95f, 0.75f, 0.1f),
+        new Color(0.6f, 0.3f, 0.9f), new Color(0.95f, 0.5f, 0.1f), new Color(0.9f, 0.9f, 0.95f),
+    };
+    static readonly string[] KitNames = { "BLUE", "GREEN", "GOLD", "PURPLE", "ORANGE", "WHITE" };
+
+    public static int KitIndex
+    {
+        get => PlayerPrefs.GetInt("set_kit", 0);
+        set { PlayerPrefs.SetInt("set_kit", value); PlayerPrefs.Save(); }
+    }
+
+    public static bool KitUnlocked(int i) => i < 1 + Records.Book.matchesWon / 4;
+    public static Color KitColor => Kits[KitUnlocked(KitIndex) ? KitIndex : 0];
+    public static string KitName => KitNames[KitUnlocked(KitIndex) ? KitIndex : 0];
+
+    // Moves to the next unlocked kit colour.
+    public static void CycleKit()
+    {
+        int n = KitIndex;
+        do n = (n + 1) % Kits.Length; while (!KitUnlocked(n));
+        KitIndex = n;
+    }
+
     public static string Summary =>
         $"Music: {(Music ? "ON" : "OFF")}     Sound: {(Sound ? "ON" : "OFF")}     Vibration: {(Vibration ? "ON" : "OFF")}\n" +
-        $"Low-end mode (30 fps): {(LowEnd ? "ON" : "OFF")}";
+        $"Low-end mode (30 fps): {(LowEnd ? "ON" : "OFF")}\n" +
+        $"Kit: {KitName} (tap KIT COLOUR to change)     Hard mode: {(HardUnlocked ? "unlocked" : "win a cup to unlock")}";
 }

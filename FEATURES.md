@@ -158,3 +158,35 @@ Skipped in this batch, with reasons:
 - [ ] 19. Replay camera angles: needs camera work that can't be checked without Unity
 - [ ] 20. Movement heatmap: belongs with the stats batch
 - [ ] 23. Bench morale: needs playing-time tracking, which the game doesn't keep yet
+
+## Batch 2 of the 100-feature list (items 26 to 50)
+Built:
+- [x] 26. Trophy case: each cup win is kept in the Record Book (last eight shown)
+- [x] 27. Transfer market: Rs 300 for the better of two players, who takes the weakest bench spot
+- [x] 28. Scouting report with the next opponent: strength, weak defender, and a note if you beat them
+- [x] 29. Wages: each player's pay comes out of the money after every match
+- [x] 30. Village academy: at the start of each season a local recruit replaces the weakest bench player
+- [x] 31. Retire and mentor: once a season, a veteran on the bench retires and a rookie inherits his best stat
+- [x] 32. Season goal, set at the start: top two, three wins, or reach the final (Rs 300 and +10 morale if met)
+- [x] 33. Sponsor deal with a condition: Rs 300 only if the next match is won
+- [x] 34. Prize money by round: league wins pay, semi-final and final win bonuses, more in a state cup
+- [x] 35. Press conference after each match: praise, credit, or blame, with morale and fan effects
+- [x] 36. Fan-support meter: up 10 after a win, down 10 after a loss, 0 to 100; home gate money depends on it
+- [x] 37. Derby: the third league match is flagged DERBY and pays double for a win
+- [x] 38. Weather: one match in four is windy, which slows your raider's steering
+- [x] 39. Home advantage: on home ground your defence tackles a little better (more at higher tiers)
+- [x] 40. Season summary card: wins, points for and against, fans, money and the season goal, shown on the result screen
+- [x] 41. Local achievements list (11), shown in the Record Book, with unlocks in the match report
+- [x] 42. Stat cap rises by one after every five training points, up to two
+- [x] 43. Kit colours: six colours, one more unlocked every four wins; your team takes the chosen colour
+- [x] 44. Prestige: a state cup win is kept, and each new career starts with a little extra on every stat for the captain
+- [x] 45. Hard difficulty unlocks after the first cup win
+- [x] 46. Daily streak from the device date, shown on the title screen (counts a day you start a match)
+- [x] 47. Weekly leaderboard reset: the board keeps this week's columns and an all-time column (already in place)
+- [x] 48. Perfect-season badge: a cup win with all six matches won
+- [x] 49. Lifetime tag milestones: 50 and 100 tags unlock achievements
+- [x] 50. Lifetime stats on the title screen (matches and tags)
+
+Fixed in this batch (found while checking): two string literals in Game.cs had raw line breaks, which would not compile (practice drill text and the drill result note).
+
+Not verified: nothing has been compiled. The economy numbers (prizes, wages, fan changes, sponsor, goal bonus) and the weather and home-advantage strength are first guesses to tune on a phone.

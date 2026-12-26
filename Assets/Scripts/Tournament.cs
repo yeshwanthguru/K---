@@ -62,6 +62,7 @@ public class Tournament
 
     const int SemiStage = 4;
     const int FinalStage = 5;
+    const int DerbyStage = 2; // the third league match is the derby
 
     [SerializeField] string playerName;
     [SerializeField] string village;
@@ -82,6 +83,12 @@ public class Tournament
     [SerializeField] int money = 1000; // rupees; village events raise or lower it
     [SerializeField] string lastNews = "";
     [SerializeField] int tier; // 0 village cup, 1 district cup, 2 state cup
+    [SerializeField] int fans = 50;       // 0 to 100; up after a win, down after a loss
+    [SerializeField] int seasonGoal = -1; // 0 top two, 1 three wins, 2 reach the final
+    [SerializeField] bool goalDecided;
+    [SerializeField] string goalNote = "";
+    [SerializeField] int sponsorPay;      // paid if the next match is won, then the deal lapses
+    [SerializeField] bool mentorUsed;     // one retire-and-mentor per season
 
     public Tournament() { } // needed by JsonUtility
 
@@ -107,6 +114,7 @@ public class Tournament
             for (int b = a + 1; b <= LeagueMatches; b++)
                 leagueAi.Add(Play(a, b));
 
+        seasonGoal = Random.Range(0, 3);
         for (int i = 0; i < SquadSize; i++)
             squad.Add(PlayerData.Create());
     }
@@ -124,10 +132,31 @@ public class Tournament
     public int TrainingPoints => trainingPoints;
     public int Morale => morale;
     public int Money => money;
+    public int Fans => fans;
+    // Wages come out of the money after every match: a little per player, more for the stronger ones.
+    public int WageBill
+    {
+        get
+        {
+            int total = 0;
+            foreach (PlayerData p in squad) total += 5 + p.Total / 5;
+            return total;
+        }
+    }
+    public bool IsHome => Stage < LeagueMatches && Stage % 2 == 0;
+    public float HomeBonus => IsHome ? 0.02f + 0.02f * tier : 0f;
+    public bool IsDerby => Stage == DerbyStage && !Finished;
+    public string SponsorText => sponsorPay > 0 ? $"Sponsor deal: Rs {sponsorPay} if you win the next match." : "";
+    public string GoalText =>
+        seasonGoal < 0 ? "" :
+        "Season goal: " + (seasonGoal == 0 ? "finish in the top two of the league" : seasonGoal == 1 ? "win at least three league matches" : "reach the final")
+        + (goalDecided ? " (" + goalNote + ")" : " (Rs 300 bonus)");
     public string LastNews => lastNews;
     public void AddMoney(int amount) => money = Mathf.Max(0, money + amount);
     public void AddMorale(int amount) => morale = Mathf.Clamp(morale + amount, 0, 100);
     public void AddTraining(int amount) => trainingPoints += amount;
+    public void AddFans(int amount) => fans = Mathf.Clamp(fans + amount, 0, 100);
+    public void SetSponsor(int amount) { if (amount > 0) sponsorPay = amount; }
 
     // Higher morale makes the opposition tackle less often, lower morale makes them tackle more.
     public float MoraleFactor => 1.2f - 0.4f * morale / 100f;
@@ -157,6 +186,90 @@ public class Tournament
         return false;
     }
 
+    // Village academy: at the start of each season the weakest bench player is replaced by a local recruit.
+    public void RecruitAcademy()
+    {
+        int weakest = WeakestBench();
+        if (weakest < 0) return;
+        PlayerData rookie = PlayerData.Create();
+        squad[weakest] = rookie;
+        lastNews = $"Village academy: {rookie.Name} joins the squad.";
+    }
+
+    int WeakestBench()
+    {
+        int weakest = -1;
+        for (int i = Starters; i < squad.Count; i++)
+            if (weakest < 0 || squad[i].Total < squad[weakest].Total) weakest = i;
+        return weakest;
+    }
+
+    // Transfer market: Rs 300 for the better of two players. The signing replaces the weakest bench player.
+    public string BuyPlayer()
+    {
+        const int cost = 300;
+        if (money < cost) return $"Not enough money. A transfer costs Rs {cost}.";
+        int slot = WeakestBench();
+        if (slot < 0) return "No bench spot to fill.";
+        PlayerData a = PlayerData.Create();
+        PlayerData b = PlayerData.Create();
+        PlayerData signing = a.Total >= b.Total ? a : b;
+        money -= cost;
+        squad[slot] = signing;
+        return $"Signed {signing.Name} for Rs {cost}. They take the weakest bench spot.";
+    }
+
+    // Retire the best veteran on the bench (total stats of 30 or more) and mentor a rookie in his place. Once a season.
+    public string RetireAndMentor()
+    {
+        if (mentorUsed) return "You have already mentored a player this season.";
+        int vet = -1;
+        for (int i = Starters; i < squad.Count; i++)
+            if (squad[i].Total >= 30 && (vet < 0 || squad[i].Total > squad[vet].Total)) vet = i;
+        if (vet < 0) return "No veteran on the bench to retire (needs total stats of 30 or more).";
+        PlayerData retiring = squad[vet];
+        PlayerData rookie = PlayerData.Create();
+        rookie.Mentor(retiring);
+        squad[vet] = rookie;
+        mentorUsed = true;
+        return $"{retiring.Name} retires. {rookie.Name} joins, with a little of their best skill.";
+    }
+
+    // Prestige carry-over: the captain of a new career starts with a little extra on every stat.
+    public void ApplyPrestige(int n)
+    {
+        if (n > 0 && squad.Count > captain) squad[captain].Gift(n);
+    }
+
+    // Season goal: checked after the league, and after the final.
+    void CheckSeasonGoal()
+    {
+        if (seasonGoal < 0 || goalDecided) return;
+        bool met;
+        if (seasonGoal == 2)
+        {
+            if (!Finished) return;
+            met = records.Count > FinalStage;
+        }
+        else
+        {
+            if (!LeagueOver) return;
+            met = seasonGoal == 0 ? PlayerRank() <= 2 : wins >= 3;
+        }
+        goalDecided = true;
+        if (met) { money += 300; AddMorale(10); }
+        goalNote = met ? "met: +Rs 300 and +10 morale" : "missed";
+    }
+
+    // The season summary card shown at the end of a season.
+    public string SeasonCard()
+    {
+        int scored = 0, conceded = 0;
+        foreach (MatchRecord r in records) { scored += r.Yours; conceded += r.Theirs; }
+        return $"{TierName}: {wins} wins, {losses} losses. Points for {scored}, against {conceded}.\n" +
+               $"Fans {fans}/100.   Money Rs {money}.\n" + GoalText;
+    }
+
     public PlayerData RaiderForMatch => Raider.Boosted();
 
     public int Tier => tier;
@@ -183,6 +296,8 @@ public class Tournament
         next.money = money;
         next.morale = morale;
         next.trainingPoints = trainingPoints;
+        next.fans = fans;
+        next.RecruitAcademy();
         return next;
     }
     public PlayerData Defender => Lineup()[(captain + 1) % Starters];
@@ -282,6 +397,18 @@ public class Tournament
         });
         if (won) wins++; else losses++;
         morale = Mathf.Clamp(morale + (won ? 10 : -10), 0, 100);
+        fans = Mathf.Clamp(fans + (won ? 10 : -10), 0, 100);
+
+        // Money: the prize (double in the derby, more in the knockouts), gate money on home ground, a sponsor, and wages.
+        int prize = won ? 120 : 40;
+        if (won && playedStage == DerbyStage) prize *= 2;
+        if (won && playedStage == SemiStage) prize += 200;
+        if (won && wasFinal) prize += 400;
+        money += prize * (1 + tier);
+        if (playedStage < LeagueMatches && playedStage % 2 == 0) money += fans * 2;
+        if (sponsorPay > 0 && won) money += sponsorPay;
+        sponsorPay = 0;
+        money = Mathf.Max(0, money - WageBill);
         if (wasFinal && won) champion = true;
 
         // A lost knockout match ends the season.
@@ -312,6 +439,7 @@ public class Tournament
         lastNews = news.Length > 0 ? news.ToString().Trim() : "No injuries this match.";
 
         trainingPoints++; // one training point per match played
+        CheckSeasonGoal();
     }
 
     // The semi-final the player is not in: 1st v 4th and 2nd v 3rd, depending on where the player finished.
@@ -372,6 +500,9 @@ public class Tournament
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"{TierName}     Team morale: {morale}/100     Money: Rs {money}");
         sb.AppendLine($"Team news: {lastNews}");
+        if (!Finished) sb.AppendLine(Scouting.Full(CurrentOpponent, BeatTeamBefore(CurrentOpponent)) + (Stage >= LeagueMatches ? "" : IsHome ? "  Home match." : "  Away match."));
+        if (SponsorText != "") sb.AppendLine(SponsorText);
+        if (GoalText != "") sb.AppendLine(GoalText);
         sb.AppendLine();
 
         Tally(out int[] played, out int[] won, out int[] pts, out int[] diff);
@@ -395,7 +526,7 @@ public class Tournament
             }
             else
             {
-                sb.AppendLine($"Round {i + 1}: {o.Name} ({o.City})   upcoming");
+                sb.AppendLine($"Round {i + 1}: {o.Name} ({o.City})   upcoming{(i == DerbyStage ? "  DERBY" : "")}");
             }
         }
         sb.AppendLine();
