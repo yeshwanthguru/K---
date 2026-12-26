@@ -29,7 +29,6 @@ public static class Settings
     }
 
     public static string Summary =>
-        $"Music: {(Music ? "ON" : "OFF")}     Sound: {(Sound ? "ON" : "OFF")}     Vibration: {(Vibration ? "ON" : "OFF")}
-" +
+        $"Music: {(Music ? "ON" : "OFF")}     Sound: {(Sound ? "ON" : "OFF")}     Vibration: {(Vibration ? "ON" : "OFF")}\n" +
         $"Low-end mode (30 fps): {(LowEnd ? "ON" : "OFF")}";
 }

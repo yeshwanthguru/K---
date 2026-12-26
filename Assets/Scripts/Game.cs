@@ -193,8 +193,8 @@ public class Game : MonoBehaviour
         Player.Paint(ground, new Color(0.55f, 0.32f, 0.16f));   // red earth
 
         Strip(new Vector3(0f, 0.02f, 0f), new Vector3(0.12f, 0.02f, 10f));  // centre line
-        Strip(new Vector3(6f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f));  // bonus line
-        Strip(new Vector3(-6f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f)); // bonus line
+        Strip(new Vector3(4.5f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f));  // bonus line
+        Strip(new Vector3(-4.5f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f)); // bonus line
         Strip(new Vector3(0f, 0.02f, 5f), new Vector3(20f, 0.02f, 0.12f)); // side line
         Strip(new Vector3(0f, 0.02f, -5f), new Vector3(20f, 0.02f, 0.12f)); // side line
     }

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-// Weekly challenges and festival cups. The challenge comes from the date, so every phone gets the same one.
+// Weekly challenges and festival cups. The challenge comes from the device's local date, so phones on the same day get the same one.
 // A festival replaces the weekly challenge while its dates are on.
 public static class Challenges
 {

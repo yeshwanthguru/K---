@@ -10,6 +10,7 @@
 - [x] Stats affect speed, raid time, tag reach, strength, and tackle chance
 - [x] Super tackle (with three or fewer defenders left, a tackle gives an extra point)
 - [x] Chain tags (a second tag within two seconds adds a point, if the raid succeeds)
+- [x] Do-or-die (after two empty raids in a row, the next raid must score, or the defence gets a point)
 - [x] Raider revival (a caught raider is held for 2 seconds and revived once; a second catch scores)
 - [x] Feints (a FEINT button or F key on your raid: defenders chase slowly and tackle rarely for 1.2 seconds, then a 4-second recharge)
 - [x] Defender formations (pick WIDE, BALANCED or TIGHT before each of your defences; 6 seconds to choose, keys 1/2/3 on a keyboard)
@@ -25,7 +26,7 @@
 - [x] Squad of seven, four starters, captain selection
 - [x] Training points: one per match, spent on the captain's stats
 - [x] Injuries (about 1 in 12 per player who played; the injured player sits out the next match and a bench player comes in)
-- [x] Morale (a winning streak raises morale, a losing streak lowers it) (team morale only: up 10 after a win, down 10 after a loss; no injuries yet)
+- [x] Morale (up 10 after a win, down 10 after a loss)
 - [x] Scouting (the briefing names the opponent's weak defender, who tackles half as often)
 - [ ] Player cards with rarity tiers (later release)
 
@@ -72,7 +73,7 @@
 ## Market roadmap (research, December 2026)
 
 What the market shows, and what it means for us:
-- **Kabaddi games already exist, and some are popular.** One online 1v1 kabaddi app, Go Kabaddi, launched in April 2026 and reached 100,000+ installs. Other kabaddi apps offer chain tags, super raids, breath management, and leaderboards. Our angle is different: a Tamil Nadu career, offline play, and a Tamil-first experience.
+- **Kabaddi games already exist, and some are popular.** Some online kabaddi apps already exist. Other kabaddi apps offer chain tags, super raids, breath management, and leaderboards. Our angle is different: a Tamil Nadu career, offline play, and a Tamil-first experience.
 - **Mobile dominates India.** Mobile was about 79% of India's gaming market revenue in 2025, and Indian mobile gaming is forecast to keep growing through 2034.
 - **Vernacular content is a growth driver.** One report says over 55% of new gamers come from smaller cities, and local-language content drives consumption there. This supports our Tamil-first plan.
 - **Players want bite-sized sessions and live content.** Sports games now offer weekly and monthly challenges, short career chunks that reward quickly, and unexpected events that change the season.
@@ -93,7 +94,7 @@ What the market shows, and what it means for us:
 - [x] Difficulty levels: Easy, Normal, Hard (quick match)
 - [ ] Practice levels with objectives (for example, "tag three in one raid")
 - [ ] Friends and local leaderboards
-- [x] Village events that feel like manager career surprises: injuries, money problems, a rival's offer (all three are in)
+- [x] Village events that feel like manager career surprises: injuries, money problems, a rival's offer (money problems and a rival's offer are in; injuries are a separate feature)
 
 ### Priority C: later, after the core is proven
 - [ ] Raider styles with XP and unlockable perks (based on the archetype idea in sports games)

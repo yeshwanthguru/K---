@@ -12,7 +12,7 @@ public class Match
     const int RaidsPerSide = 3;
     const float Baseline = 9f;          // raider's distance from the centre line
     const float DefenceLine = 4f;       // defenders stand this far from the centre
-    const float BonusLine = 6f;         // caught beyond this line gives the defence a bonus point
+    const float BonusLine = 4.5f;         // caught beyond this line gives the defence a bonus point
     const float SteerSpeed = 3f;
     const float DefenderSpeed = 2.2f;
     const float TackleRange = 0.9f;
@@ -76,6 +76,8 @@ public class Match
     DefenceFormation formation = DefenceFormation.Balanced;
     float formationLeft;    // time left to pick a formation
     bool revivalUsed;       // a caught raider gets one revival per raid
+    int[] emptyStreak = new int[2]; // consecutive raids with no points: [0] yours, [1] theirs
+    bool doOrDie;           // this raid must score, or the defence gets a point
     float holdLeft;         // time left while a caught raider is held on the spot
     bool replayPending;     // set on all-outs and big raids; Game reads it once for a slow-motion replay
     bool raiderIsHuman;
@@ -184,7 +186,7 @@ public class Match
             LastEvent = "Too far to tackle";
             return;
         }
-        if (Random.value < humanTackleChance) Caught("Great tackle!");
+        if (Random.value < humanTackleChance * FormationTackle) Caught("Great tackle!");
         else LastEvent = "Missed the tackle!";
     }
 
@@ -268,6 +270,7 @@ public class Match
         feintLeft = 0f;
         revivalUsed = false;
         holdLeft = 0f;
+        doOrDie = emptyStreak[youRaid ? 0 : 1] >= 2;
         RaidTimeLeft = raidSeconds;
         aiRetarget = 0f;
         LastEvent = "";
@@ -483,6 +486,16 @@ public class Match
     void EndRaid(bool success, string reason, bool tackle = false)
     {
         bool youRaid = Phase == MatchPhase.YourRaid;
+
+        // Do-or-die: after two empty raids in a row, a raid with no points is a failure.
+        if (success && doOrDie && tagged + pendingChains == 0)
+        {
+            success = false;
+            reason = "DO-OR-DIE: no point!";
+        }
+        int side = youRaid ? 0 : 1;
+        if (success && tagged + pendingChains == 0) emptyStreak[side]++;
+        else emptyStreak[side] = 0;
 
         if (youRaid)
         {

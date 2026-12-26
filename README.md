@@ -17,15 +17,16 @@ Dialogue and UI are in English for now.
 - **Endings**: four endings based on the season result: perfect season, champions, proud runner-up, or a long road home.
 - **COPY RESULT**: copies a one-line season summary to the clipboard so you can share it yourself. Nothing is posted automatically.
 - **Weekly challenge and festival cups**: one challenge a week, such as tagging 3 defenders in one raid. The Pongal Cup (January) and the Tamil New Year Cup (April) replace it on their dates. The title screen shows it, and completing it adds a tick.
-- **Quick match**: one match against a random team on Easy, Normal or Hard. Nothing is saved.
+- **Quick match**: one match against a random team on Easy, Normal or Hard. The career is not touched, but the record book and challenge still update.
 - **Record book**: biggest raid, most tags in one raid, matches won, seasons and championships. Saved on the device.
 - **Match rules**:
   - Alternating raids. You raid on odd rounds and defend on even rounds.
-  - Raiding: steer LEFT/RIGHT, press TAG to touch a defender, then get back over the centre line.
+  - Raiding: steer LEFT/RIGHT, press TAG to touch a defender, then get back to your own side of the court.
   - Caught raiders are held for 2 seconds and revived once. A second catch scores for the defence.
   - Bonus line: a raid caught beyond the line gives the defence 2 points.
   - Super tackle: with three or fewer defenders left, a tackle gives the defence one extra point.
   - Chain tags: a second tag within two seconds adds a point, if the raid succeeds.
+  - Do-or-die: after two empty raids in a row, the next raid must score, or the defence gets a point.
   - Super raid (3 or more tags, +1 point) and mega raid (5 or more tags, +2 points).
   - ALL-OUT: if every defender is tagged out, the raiding side gets 2 bonus points and the defence comes back on court.
   - Feint: a short burst that slows the defenders' chase and makes them tackle less.
@@ -82,6 +83,7 @@ For Google Play later, you will need a release keystore and the App Bundle (`.aa
 - Starting a new career with PLAY replaces the saved one.
 - The rival captain has a name and lines in the briefing, but no separate storyline yet.
 - No Tamil language yet, and no commentary. No state tiers, online play, or cosmetic shop yet.
+- No timeouts, mid-match substitutions, or tie-break shootout yet. A drawn match counts as a loss.
 - This code has not been compiled in Unity. If you get compile errors, paste them and the fix will follow.
 
 ## Next steps

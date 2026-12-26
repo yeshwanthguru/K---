@@ -18,7 +18,7 @@ public static class Story
         "Press FEINT on your raid to fool the defenders for a moment. It recharges after a few seconds.",
         "Before each of your defences, pick WIDE, BALANCED or TIGHT. Wide covers more court; tight tackles harder.",
         "On defence, steer your defender and press TACKLE when the raider is close.",
-        "Get back over the centre line alive to score. Get caught and the defence scores one.",
+        "Get back to your own side alive to score. Get caught and the defence scores one.",
         "If every defender on a team is tagged out, that's an ALL-OUT. The raiding side gets 2 bonus points, and the defence comes back on court."
     };
 
