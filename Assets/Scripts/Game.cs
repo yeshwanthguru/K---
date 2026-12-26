@@ -19,6 +19,9 @@ public class Game : MonoBehaviour
     Text boardText, formationPreviewText;
     bool gauntlet;
     int gauntletRound;
+    Text streakText;
+    GameObject huddleSubButton, planButton, callButton;
+    string hudStreak, hudPlan, hudRaiderSub;
     GameObject pausePanel, practicePanel;
     Button[] drillButtons = new Button[Drills.All.Length];
     Text practiceText;
@@ -305,6 +308,17 @@ public class Game : MonoBehaviour
         feintButton = UIBuilder.ActionButton(hud.transform, "FEINT", new Vector2(1f, 0f), new Vector2(-540, 160), new Vector2(260, 200),
             () => { if (match != null) match.PressFeint(); }).gameObject;
         UIBuilder.ActionButton(hud.transform, "PAUSE", new Vector2(0f, 1f), new Vector2(130, -70), new Vector2(220, 100), TogglePause);
+        streakText = UIBuilder.Label(hud.transform, "", 30, new Vector2(0f, 1f), new Vector2(20, -150), new Vector2(760, 60));
+        streakText.alignment = TextAnchor.MiddleLeft;
+        huddleSubButton = UIBuilder.ActionButton(hud.transform, "SUB RAIDER", new Vector2(0.5f, 0f), new Vector2(-300, 420), new Vector2(300, 120),
+            () => SubstituteRaider()).gameObject;
+        planButton = UIBuilder.ActionButton(hud.transform, "PLAN", new Vector2(0.5f, 0f), new Vector2(0, 420), new Vector2(300, 120),
+            () => { if (match != null) match.CyclePlan(); }).gameObject;
+        callButton = UIBuilder.ActionButton(hud.transform, "CAPTAIN'S CALL", new Vector2(0.5f, 0f), new Vector2(0, 420), new Vector2(360, 120),
+            () => { if (match != null) match.CallCaptain(); }).gameObject;
+        huddleSubButton.SetActive(false);
+        planButton.SetActive(false);
+        callButton.SetActive(false);
 
         formationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.35f)).gameObject;
         UIBuilder.Label(formationPanel.transform, "Pick your defence", 52, Center, new Vector2(0, 260), new Vector2(1400, 100));
@@ -455,13 +469,13 @@ public class Game : MonoBehaviour
         bool theirRaid = match.Phase == MatchPhase.TheirRaid;
         bool inRaid = yourRaid || theirRaid;
 
-        int seconds = inRaid ? Mathf.CeilToInt(match.RaidTimeLeft) : -2;
+        int seconds = inRaid ? Mathf.CeilToInt(Mathf.Max(0f, match.RaidTimeLeft) * 10f) : -2; // in tenths of a second
         int bars = inRaid ? Mathf.Clamp(Mathf.CeilToInt(match.BreathFraction * 10f), 0, 10) : 0;
         int key = inRaid ? seconds * 11 + bars : -2;
         if (key != hudSeconds)
         {
             hudSeconds = key;
-            timerText.text = inRaid ? BreathText(seconds, bars) : "";
+            timerText.text = inRaid ? BreathText(seconds / 10f, bars) : "";
         }
 
         if (!hudButtonsSet || yourRaid != hudTagShown || theirRaid != hudTackleShown)
@@ -473,6 +487,21 @@ public class Game : MonoBehaviour
             feintButton.SetActive(yourRaid);
             tackleButton.SetActive(theirRaid);
         }
+
+        bool huddle = match.YourRaidNext;
+        huddleSubButton.SetActive(huddle);
+        planButton.SetActive(huddle);
+        callButton.SetActive(yourRaid && match.CaptainCallReady);
+        if (huddle)
+        {
+            string plan = "PLAN: " + match.PlanName;
+            if (plan != hudPlan) { hudPlan = plan; planButton.GetComponentInChildren<Text>().text = plan; }
+            bool subsOpen = match.SubsLeft > 0 && nextBench < bench.Count;
+            string raiderSub = subsOpen ? $"SUB RAIDER ({match.SubsLeft})" : "NO SUBS";
+            if (raiderSub != hudRaiderSub) { hudRaiderSub = raiderSub; huddleSubButton.GetComponentInChildren<Text>().text = raiderSub; }
+        }
+        string streak = $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}";
+        if (streak != hudStreak) { hudStreak = streak; streakText.text = streak; }
 
         bool formation = match.Phase == MatchPhase.Formation;
         if (formation != formationPanel.activeSelf)
@@ -704,14 +733,30 @@ Each drill is one short match. Passing one saves it.";
         return input;
     }
 
+    // Each career match is on a dry, wet or muddy court. Wet and muddy courts slow the raiders.
+    void ApplyCourt(Match m)
+    {
+        int c = Random.Range(0, 3);
+        if (c == 0) m.SetCourt("dry", 1f);
+        else if (c == 1) m.SetCourt("wet", 0.92f);
+        else m.SetCourt("muddy", 0.85f);
+    }
+
+    // Huddle before your raid: bring the next fit bench player on to raid.
+    void SubstituteRaider()
+    {
+        if (match == null || nextBench >= bench.Count) return;
+        if (match.SubstituteRaider(bench[nextBench])) nextBench++;
+    }
+
     void ChooseFormation(DefenceFormation f)
     {
         if (match != null) match.ChooseFormation(f);
     }
 
     // Breath meter as text: ten cells that empty during a raid.
-    static string BreathText(int seconds, int bars) =>
-        "Breath [" + new string('#', bars) + new string('-', 10 - bars) + "] " + seconds + "s";
+    static string BreathText(float seconds, int bars) =>
+        "Breath [" + new string('#', bars) + new string('-', 10 - bars) + "] " + seconds.ToString("0.0") + "s";
 
     // ---------- Flow ----------
 
@@ -786,6 +831,7 @@ Each drill is one short match. Passing one saves it.";
         sfx.StartCrowd();
         matchEnded = false;
 
+        ApplyCourt(match);
         // Reset the HUD cache so the new match's text is drawn.
         hudYourScore = -1;
         hudTheirScore = -1;
@@ -924,7 +970,7 @@ Each drill is one short match. Passing one saves it.";
 
     void ShowFixtures(System.Action next)
     {
-        fixturesText.text = career.FixturesText();
+        fixturesText.text = Challenges.Describe() + "\n" + career.FixturesText();
         fixturesNext = next;
         SetOnly(fixturesPanel);
     }

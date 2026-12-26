@@ -42,7 +42,9 @@ public static class Story
                 ? $"Their captain, {CaptainName(o)}, has told the papers he wants the cup tonight."
                 : $"Their captain, {CaptainName(o)}, leads from the front. Tag him first if you can.",
             Scouting.Report(o),
-            "The whistle is ready. Touch, return, and come back alive."
+            t.BeatTeamBefore(o)
+                ? $"{CaptainName(o)} has not forgotten the league win. He wants it back. The whistle is ready."
+                : "The whistle is ready. Touch, return, and come back alive."
         };
     }
 

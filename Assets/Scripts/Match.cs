@@ -33,6 +33,7 @@ public class Match
     const float FormationTime = 6f;     // seconds to pick a formation before Balanced is used
     const float RevivalSeconds = 2f;    // a caught raider is held this long before revival
     const int MaxTimeouts = 2;          // per match, for your side
+    const int MinBonusDefenders = 3;    // bonus point needs this many defenders still on the mat (of four)
 
     public MatchPhase Phase { get; private set; } = MatchPhase.Countdown;
     public int YourScore { get; private set; }
@@ -42,6 +43,12 @@ public class Match
     public int SubsLeft { get; private set; } = MaxSubs;
     public bool InShootout { get; private set; }
     public int AllOuts => allOuts;
+    public int EmptyStreak => emptyStreak[0];
+    public bool RevivalAvailable => !revivalUsed;
+    public bool YourRaidNext => Phase == MatchPhase.Countdown && raidsPlayed % 2 == 0;
+    public bool CaptainCallReady => !callUsed;
+    public string PlanName => raidPlan == 1 ? "ATTACK" : raidPlan == 2 ? "SAFE" : "BALANCED";
+    public string CourtName { get; private set; } = "dry";
     public bool TimeoutCalled { get; private set; } // true while a timeout holds the formation clock
 
     // 1 when the raid starts, 0 when breath runs out. Shown as the breath meter.
@@ -59,16 +66,25 @@ public class Match
     // Called with a sound to play. Game connects this to the Sfx class.
     public System.Action<SfxType> OnEvent;
 
-    public string RaiderName { get; }
+    public string RaiderName { get; private set; }
     public string OpponentName { get; }
     public float Difficulty { get; }
 
-    readonly float raiderSpeed;
-    readonly float raidSeconds;
-    readonly float tagRange;
+    float raiderSpeed;
+    float raidSeconds;
+    float tagRange;
     float humanTackleChance;
     int raidLimit;          // raids in this match: six, plus the tie-break if level
-    readonly float tackleResistance;
+    bool timeoutBoost;      // a timeout gives the next defence a tackle boost
+    bool halfTimeDone;
+    bool foulCalled;        // a defender stepped out this raid; one foul per raid
+    bool captainCall;       // this raid's points are doubled
+    bool callUsed;          // the captain's call is once per match
+    int raidPlan;           // 0 balanced, 1 attack, 2 safe; set in your huddle
+    float courtFactor = 1f; // raider speed on this court
+    float feintWindow;      // time left to press FEINT again for a double feint
+    float humanTackleBase;  // your defender's tackle chance before any fatigue
+    float tackleResistance;
     readonly int weakDefender;          // index of the scouted weak defender on the rival team, or -1
 
     readonly Player[] yours = new Player[4];
@@ -120,6 +136,7 @@ public class Match
         tagRange = 1.2f + 0.05f * raiderData.Raid;              // wider reach for better raiders
         tackleResistance = Mathf.Max(0.3f, 1f - 0.05f * raiderData.Strength); // strong raiders are harder to hold
         humanTackleChance = 0.5f + 0.04f * defenderData.Defence; // better defenders tackle more often
+        humanTackleBase = humanTackleChance;
 
         for (int i = 0; i < 4; i++)
         {
@@ -180,12 +197,20 @@ public class Match
     public void PressFeint()
     {
         if (Phase != MatchPhase.YourRaid) return;
+        if (feintLeft > 0f && feintWindow > 0f)
+        {
+            feintLeft = FeintSeconds * 2f;
+            feintWindow = 0f;
+            LastEvent = "DOUBLE FEINT! The defence is off balance.";
+            return;
+        }
         if (feintCooldown > 0f)
         {
             LastEvent = $"Feint ready in {Mathf.CeilToInt(feintCooldown)}s";
             return;
         }
         feintLeft = FeintSeconds;
+        feintWindow = 0.6f;
         feintCooldown = FeintCooldown;
         Notify(SfxType.Tag);
         LastEvent = "FEINT! The defenders bite.";
@@ -197,6 +222,7 @@ public class Match
         if (Phase != MatchPhase.Formation || TimeoutCalled || TimeoutsLeft <= 0) return false;
         TimeoutsLeft--;
         TimeoutCalled = true;
+        timeoutBoost = true;
         Instruction = "TIMEOUT. Take your time. Pick your defence.";
         LastEvent = $"Timeout called. {TimeoutsLeft} left.";
         return true;
@@ -207,7 +233,7 @@ public class Match
     {
         if (Phase != MatchPhase.Formation || SubsLeft <= 0 || incoming == null) return false;
         SubsLeft--;
-        humanTackleChance = 0.5f + 0.04f * incoming.Defence;
+        humanTackleBase = humanTackleChance = 0.5f + 0.04f * incoming.Defence;
         LastEvent = $"SUB: {incoming.Name} comes on to defend. {SubsLeft} subs left.";
         return true;
     }
@@ -221,7 +247,12 @@ public class Match
             LastEvent = "Too far to tackle";
             return;
         }
-        if (Random.value < humanTackleChance * FormationTackle) Caught("Great tackle!");
+        float chance = humanTackleChance * FormationTackle * (timeoutBoost ? 1.2f : 1f);
+        if (Random.value < chance)
+        {
+            humanTackleChance = Mathf.Max(humanTackleBase * 0.7f, humanTackleChance - 0.03f); // tired after each catch
+            Caught("Great tackle!");
+        }
         else LastEvent = "Missed the tackle!";
     }
 
@@ -266,6 +297,43 @@ public class Match
 
     public DefenceFormation Formation => formation;
 
+    // Sets the court before the match starts. Wet or muddy courts slow the raiders.
+    public void SetCourt(string name, float factor)
+    {
+        CourtName = name;
+        courtFactor = factor;
+    }
+
+    // Huddle before your raid: cycle the plan (balanced, attack, safe).
+    public void CyclePlan()
+    {
+        if (YourRaidNext) raidPlan = (raidPlan + 1) % 3;
+    }
+
+    // Huddle before your raid: bring a fresh player on to raid. Uses one of the two subs.
+    public bool SubstituteRaider(PlayerData incoming)
+    {
+        if (!YourRaidNext || SubsLeft <= 0 || incoming == null) return false;
+        SubsLeft--;
+        raiderSpeed = 3.0f + 0.25f * incoming.Speed;
+        raidSeconds = 20f + 2f * incoming.Breath;
+        tagRange = 1.2f + 0.05f * incoming.Raid;
+        tackleResistance = Mathf.Max(0.3f, 1f - 0.05f * incoming.Strength);
+        RaiderName = incoming.Name;
+        LastEvent = $"SUB: {incoming.Name} comes on to raid. {SubsLeft} subs left.";
+        return true;
+    }
+
+    // Once per match, while raiding: this raid's points are doubled.
+    public bool CallCaptain()
+    {
+        if (Phase != MatchPhase.YourRaid || callUsed) return false;
+        callUsed = true;
+        captainCall = true;
+        LastEvent = "CAPTAIN'S CALL! Points doubled this raid.";
+        return true;
+    }
+
     public int RaidPoints => yourRaidPoints;
 
     // Where your four defenders stand for a formation: their Z positions.
@@ -291,7 +359,15 @@ public class Match
     void StartCountdown()
     {
         Phase = MatchPhase.Countdown;
-        countdown = 1.5f;
+        if (!halfTimeDone && raidsPlayed == RegulationRaids / 2 && raidLimit == RegulationRaids)
+        {
+            halfTimeDone = true;
+            countdown = 8f;
+            Instruction = "HALF TIME. Drinks, a talk, and a fresh plan.";
+            return;
+        }
+        // Before your own raid there is a longer huddle: time for a sub, a plan or the captain's call.
+        countdown = raidsPlayed % 2 == 0 ? 4f : 1.5f;
         Instruction = raidsPlayed % 2 == 0 ? "Get ready. Your raid next." : "Get ready. Their raid next.";
     }
 
@@ -315,6 +391,8 @@ public class Match
         pendingChains = 0;
         chainWindow = 0f;
         feintLeft = 0f;
+        foulCalled = false;
+        captainCall = false;
         revivalUsed = InShootout; // no revivals in the tie-break
         holdLeft = 0f;
         doOrDie = emptyStreak[youRaid ? 0 : 1] >= 2;
@@ -349,6 +427,7 @@ public class Match
         if (chainWindow > 0f) chainWindow -= dt;
         if (feintLeft > 0f) feintLeft -= dt;
         if (feintCooldown > 0f) feintCooldown -= dt;
+        if (feintWindow > 0f) feintWindow -= dt;
         if (RaidTimeLeft <= 0f)
         {
             EndRaid(false, "Time up!");
@@ -364,7 +443,9 @@ public class Match
         }
 
         // Raider runs out to the baseline and back.
-        float step = raiderSpeed * dt;
+        float fatigue = BreathFraction < 0.4f ? 0.85f : 1f; // tired raiders slow down late in the raid
+        float planSpeed = raiderIsHuman && raidPlan == 1 ? 1.1f : 1f;
+        float step = raiderSpeed * courtFactor * fatigue * planSpeed * dt;
         if (outbound)
         {
             u += step;
@@ -400,6 +481,11 @@ public class Match
             }
             z = Mathf.MoveTowards(z, aiTargetZ, SteerSpeed * 0.8f * dt);
         }
+        if (raiderIsHuman && Mathf.Abs(z) >= ZLimit)
+        {
+            EndRaid(false, "OUT OF BOUNDS!");
+            return;
+        }
         z = Mathf.Clamp(z, -ZLimit, ZLimit);
         raider.Position = new Vector3(dir * u, 0f, z);
 
@@ -407,6 +493,13 @@ public class Match
         if (humanDefender != null && !humanDefender.Out)
         {
             float hz = humanDefender.Z + LaneInput * SteerSpeed * 1.2f * dt;
+            if (!raiderIsHuman && !foulCalled && Mathf.Abs(hz) >= ZLimit)
+            {
+                foulCalled = true;
+                TheirScore++;
+                LastEvent = "Defender stepped out! +1 to the raiders.";
+                Notify(SfxType.Whistle);
+            }
             humanDefender.Position = new Vector3(humanDefender.X, 0f, Mathf.Clamp(hz, -ZLimit, ZLimit));
         }
 
@@ -438,6 +531,7 @@ public class Match
             if (raiderIsHuman && i == weakDefender) rate *= WeakDefenderTackleFactor;
             if (feintLeft > 0f) rate *= FeintTackleFactor;
             if (!raiderIsHuman) rate *= FormationTackle;
+            if (raiderIsHuman) rate *= raidPlan == 1 ? 1.15f : raidPlan == 2 ? 0.85f : 1f;
             if (InContact(raider, d, TackleRange) && Random.value < rate * dt)
             {
                 Caught("Tackled!");
@@ -533,6 +627,8 @@ public class Match
     void EndRaid(bool success, string reason, bool tackle = false)
     {
         bool youRaid = Phase == MatchPhase.YourRaid;
+        timeoutBoost = false;
+        if (youRaid) raidPlan = 0;
 
         // Do-or-die: after two empty raids in a row, a raid with no points is a failure.
         if (success && doOrDie && tagged + pendingChains == 0)
@@ -555,7 +651,7 @@ public class Match
         {
             int raidBonus = tagged >= 5 ? 2 : tagged >= 3 ? 1 : 0;
             string bigText = tagged >= 5 ? " MEGA RAID!" : tagged >= 3 ? " SUPER RAID!" : "";
-            int points = tagged + pendingChains + raidBonus;
+            int points = (tagged + pendingChains + raidBonus) * (captainCall && youRaid ? 2 : 1);
             if (tagged >= 3) replayPending = true;
             if (youRaid) BiggestRaid = Mathf.Max(BiggestRaid, points);
             if (youRaid)
@@ -575,7 +671,7 @@ public class Match
         else
         {
             int points = 1;
-            bool beyondBonus = Mathf.Abs(u) >= BonusLine;
+            bool beyondBonus = Mathf.Abs(u) >= BonusLine && AliveDefenders() >= MinBonusDefenders;
             if (beyondBonus)
             {
                 points += 1;

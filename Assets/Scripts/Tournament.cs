@@ -142,6 +142,21 @@ public class Tournament
     }
 
     public PlayerData Raider => Lineup()[captain];
+    // A physio session shortens every injury by this many matches.
+    public void HealInjuries(int n)
+    {
+        foreach (PlayerData p in squad)
+            if (p.InjuredMatches > 0) p.InjuredMatches = Mathf.Max(0, p.InjuredMatches - n);
+    }
+
+    // True if the player's team beat this team in a league match this season.
+    public bool BeatTeamBefore(Team o)
+    {
+        foreach (MatchRecord r in records)
+            if (r.OpponentName == o.Name && r.Won) return true;
+        return false;
+    }
+
     public PlayerData RaiderForMatch => Raider.Boosted();
 
     public int Tier => tier;
@@ -290,8 +305,8 @@ public class Tournament
         {
             if (Random.value < InjuryChance)
             {
-                p.InjuredMatches = 1;
-                news.Append($"{p.Name} is injured and out for the next match. ");
+                p.InjuredMatches = Random.Range(2, 4);
+                news.Append($"{p.Name} is injured and will miss the next few matches. ");
             }
         }
         lastNews = news.Length > 0 ? news.ToString().Trim() : "No injuries this match.";

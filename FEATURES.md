@@ -128,3 +128,33 @@ Skipped this round, with reasons:
 - Real player models, team kits, and emblems: they need art I cannot create here.
 - Tamil dialogue, UI, and commentary: deferred, English only for now.
 - Online 1v1: waiting for your decision between async and real-time.
+
+## Batch 1 of the 100-feature list (items 1 to 25)
+Built:
+- [x] 1. Timeout gives the next defence a tackle boost (+20%)
+- [x] 2. Raider substitution in the longer huddle before your own raid (4 seconds)
+- [x] 3. Empty-raid counter on the HUD
+- [x] 4. Bonus point needs at least three defenders still on the mat (the game has four per side, so this is the scaled version of six of seven)
+- [x] 5. Out of bounds: your raider stepping past the sideline ends the raid (defence +1)
+- [x] 6. Defender stepping out during their raid gives the raiders +1 (once per raid)
+- [x] 7. Half-time break after three raids (8 seconds)
+- [x] 8. Raid clock shown in tenths of a second
+- [x] 9. Revival-ready indicator on the HUD
+- [x] 10. Raider slows 15% once less than 40% of breath is left
+- [x] 11. Your defender tires after each catch (tackle chance drops, to no less than 70% of base)
+- [x] 12. Dry, wet or muddy court per career match (wet and muddy slow raiders)
+- [x] 14. Captain's call: once per match, doubles the points of one raid
+- [x] 15. Plan per raid: BALANCED, ATTACK (faster raider, more AI tackles), SAFE (fewer AI tackles)
+- [x] 16. Double feint: press FEINT twice within 0.6 seconds for a longer feint
+- [x] 21. Injuries last two or three matches
+- [x] 22. Physio village event shortens injuries by one match
+- [x] 24. Rival storyline: a team you beat in the league says so before the rematch
+- [x] 25. Fixtures page shows the current festival or weekly challenge (full calendar still to do)
+
+Skipped in this batch, with reasons:
+- [ ] 13. Crowd-noise meter: needs a change to the sound code, left for a later batch
+- [ ] 17. Hand or foot touch: overlaps with the plan and the tag button, so it adds little
+- [ ] 18. Lane preview before your raid: defenders always stand in the same places on a raid, so a preview tells you nothing new
+- [ ] 19. Replay camera angles: needs camera work that can't be checked without Unity
+- [ ] 20. Movement heatmap: belongs with the stats batch
+- [ ] 23. Bench morale: needs playing-time tracking, which the game doesn't keep yet

@@ -10,6 +10,7 @@ public class VillageEvent
     public int[] Money;
     public int[] Morale;
     public int[] Training;
+    public int[] Heal;
 
     static VillageEvent Make(string title, string text,
         string labelA, string resultA, int moneyA, int moraleA, int trainA,
@@ -23,14 +24,15 @@ public class VillageEvent
             Results = new[] { resultA, resultB },
             Money = new[] { moneyA, moneyB },
             Morale = new[] { moraleA, moraleB },
-            Training = new[] { trainA, trainB }
+            Training = new[] { trainA, trainB },
+            Heal = new[] { 0, 0 }
         };
     }
 
     // A random event for the gap between two matches.
     public static VillageEvent Pick()
     {
-        switch (Random.Range(0, 7))
+        switch (Random.Range(0, 8))
         {
             case 0:
                 return Make("A sponsor visits",
@@ -62,6 +64,13 @@ public class VillageEvent
                     "A rival captain tells a reporter the village team will not last the season.",
                     "Answer on the court (+3 morale, -Rs 100)", "A quiet answer, and a point to prove.", -100, 3, 0,
                     "Ignore the press (+2 morale)", "You do not feed the rumour. The squad relaxes.", 0, 2, 0);
+            case 7:
+                var physio = Make("Physio session",
+                    "A village physio offers treatment for the squad's knocks.",
+                    "Book the physio (-Rs 200)", "The squad feels lighter. Injuries ease.", -200, 0, 0,
+                    "Skip it (no change)", "The knocks stay with them.", 0, 0, 0);
+                physio.Heal = new[] { 1, 0 };
+                return physio;
             default:
                 return Make("Dawn training",
                     "The old coaches invite you to train at sunrise on the riverbank.",
@@ -81,6 +90,7 @@ public class VillageEvent
         t.AddMoney(e.Money[option]);
         t.AddMorale(e.Morale[option]);
         t.AddTraining(e.Training[option]);
+        t.HealInjuries(e.Heal[option]);
         return e.Results[option];
     }
 }
