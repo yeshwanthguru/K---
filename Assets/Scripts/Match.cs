@@ -45,7 +45,9 @@ public class Match
     public int AllOuts => allOuts;
     public int EmptyStreak => emptyStreak[0];
     public bool RevivalAvailable => !revivalUsed;
-    public bool YourRaidNext => Phase == MatchPhase.Countdown && raidsPlayed % 2 == 0;
+    public bool YourRaidNext => Phase == MatchPhase.Countdown && YourTurn;
+    // Your raid comes on every other raid, except in survival, where they always raid.
+    bool YourTurn => raidsPlayed % 2 == 0 && survivalLives == 0;
     public bool CaptainCallReady => !callUsed;
     public string PlanName => raidPlan == 1 ? "ATTACK" : raidPlan == 2 ? "SAFE" : "BALANCED";
     public string CourtName { get; private set; } = "dry";
@@ -59,6 +61,11 @@ public class Match
     public int MostTagsInRaid { get; private set; }
     public int ChainTags => yourChainTags;
     public int Tags => yourTags;
+    public int RaidsStopped => theirRaidsStopped;
+    public bool Survival => survivalLives > 0;
+    public int LivesLeft => survivalLives > 0 ? Mathf.Max(0, survivalLives - TheirScore) : 0;
+    public bool CanUndo => undoLeft > 0f && Phase == MatchPhase.TheirRaid;
+    public float RaiderX => raider != null ? raider.X : 0f;
     public string WeatherName { get; private set; } = "clear";
     public int DefenceTackles => defenceTackles;
     public string Instruction { get; private set; } = "";
@@ -86,6 +93,9 @@ public class Match
     float courtFactor = 1f; // raider speed on this court
     float windSteer = 1f;   // raider steering in the wind
     float homeBonus;        // home crowd bonus to your tackling
+    int survivalLives;      // survival: the match ends when they score this many points
+    float undoLeft;         // time left to take back a formation pick
+    DefenceFormation undoFrom;
     float feintWindow;      // time left to press FEINT again for a double feint
     float humanTackleBase;  // your defender's tackle chance before any fatigue
     float tackleResistance;
@@ -145,7 +155,7 @@ public class Match
         for (int i = 0; i < 4; i++)
         {
             yours[i] = new Player("You " + i, Settings.KitColor);
-            theirs[i] = new Player("Rival " + i, new Color(0.95f, 0.3f, 0.2f));
+            theirs[i] = new Player("Rival " + i, Settings.RivalColor);
         }
         StartCountdown();
     }
@@ -159,12 +169,13 @@ public class Match
     // Called every frame by Game.
     public void Update(float dt)
     {
+        if (undoLeft > 0f) undoLeft -= dt;
         if (Phase == MatchPhase.Countdown)
         {
             countdown -= dt;
             if (countdown <= 0f)
             {
-                if (raidsPlayed % 2 == 0) StartRaid(true);
+                if (YourTurn) StartRaid(true);
                 else BeginFormation();
             }
         }
@@ -295,8 +306,33 @@ public class Match
     public void ChooseFormation(DefenceFormation f)
     {
         if (Phase != MatchPhase.Formation) return;
+        undoFrom = formation;
+        undoLeft = 1f;
         formation = f;
         StartRaid(false);
+    }
+
+    // Takes back a formation pick made in the last second, while the raid has only just started.
+    public bool UndoFormation()
+    {
+        if (!CanUndo) return false;
+        formation = undoFrom;
+        undoLeft = 0f;
+        BeginFormation();
+        LastEvent = "Formation pick undone.";
+        return true;
+    }
+
+    // Survival: the match ends when they score this many points. 0 means no limit.
+    public void SetSurvival(int lives) { survivalLives = lives; }
+
+    // Time attack: the clock has run out, so the match ends now.
+    public void StopClock()
+    {
+        if (Phase == MatchPhase.Finished) return;
+        Phase = MatchPhase.Finished;
+        Instruction = "Time's up!";
+        Notify(SfxType.Whistle);
     }
 
     public DefenceFormation Formation => formation;
@@ -386,8 +422,8 @@ public class Match
             return;
         }
         // Before your own raid there is a longer huddle: time for a sub, a plan or the captain's call.
-        countdown = raidsPlayed % 2 == 0 ? 4f : 1.5f;
-        Instruction = raidsPlayed % 2 == 0 ? "Get ready. Your raid next." : "Get ready. Their raid next.";
+        countdown = YourTurn ? 4f : 1.5f;
+        Instruction = YourTurn ? "Get ready. Your raid next." : "Get ready. Their raid next.";
     }
 
     void StartRaid(bool youRaid)
@@ -726,10 +762,10 @@ public class Match
         // Golden raid: if the shootout is still level when its raids run out, play on until a raid settles it.
         if (InShootout && raidsPlayed >= raidLimit && YourScore == TheirScore) raidLimit++;
 
-        if (raidsPlayed >= raidLimit)
+        if (raidsPlayed >= raidLimit || (Survival && TheirScore >= survivalLives))
         {
             Phase = MatchPhase.Finished;
-            Instruction = YourScore > TheirScore ? "You win the match!"
+            Instruction = Survival ? $"Out! You stopped {theirRaidsStopped} raids." : YourScore > TheirScore ? "You win the match!"
                 : YourScore < TheirScore ? "You lost the match."
                 : "Match drawn.";
             Notify(SfxType.Whistle);

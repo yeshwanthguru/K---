@@ -10,16 +10,24 @@ public class Sfx
     readonly AudioSource oneShot;
     readonly AudioSource ambience;
     readonly AudioSource music;
-    readonly AudioClip whistle, tag, tackle, score, crowd;
+    readonly AudioSource village;
+    readonly AudioClip[] whistles;
+    readonly AudioClip tag, tackle, score, crowd, villageClip;
 
-    public Sfx(AudioSource oneShot, AudioSource ambience, AudioSource music)
+    public Sfx(AudioSource oneShot, AudioSource ambience, AudioSource music, AudioSource village = null)
     {
         this.oneShot = oneShot;
         this.ambience = ambience;
         this.music = music;
+        this.village = village;
 
-        whistle = Make("whistle", 0.5f, t =>
-            Mathf.Sin(2f * Mathf.PI * (2400f + 80f * Mathf.Sin(2f * Mathf.PI * 30f * t)) * t) * Mathf.Exp(-t * 4f));
+        // Three whistle variations, picked at random each time.
+        whistles = new[]
+        {
+            Make("whistle", 0.5f, t => Mathf.Sin(2f * Mathf.PI * (2400f + 80f * Mathf.Sin(2f * Mathf.PI * 30f * t)) * t) * Mathf.Exp(-t * 4f)),
+            Make("whistle2", 0.6f, t => Mathf.Sin(2f * Mathf.PI * (2800f + 60f * Mathf.Sin(2f * Mathf.PI * 22f * t)) * t) * Mathf.Exp(-t * 5f)),
+            Make("whistle3", 0.4f, t => Mathf.Sin(2f * Mathf.PI * (2000f + 300f * Mathf.Sin(2f * Mathf.PI * 14f * t)) * t) * Mathf.Exp(-t * 3f)),
+        };
         tag = Make("tag", 0.12f, t =>
             Mathf.Sin(2f * Mathf.PI * 880f * t) * Mathf.Exp(-t * 25f));
         tackle = Make("tackle", 0.25f, t =>
@@ -41,12 +49,28 @@ public class Sfx
         music.clip = MakeMusic();
         music.loop = true;
         music.volume = 0.22f;
+
+        // Village ambience: a bird call every 1.6 seconds. The 8-second loop repeats cleanly.
+        villageClip = Make("village", 8f, t =>
+        {
+            float phase = t % 1.6f;
+            if (phase > 0.3f) return 0f;
+            float f = 2600f + 500f * Mathf.Sin(2f * Mathf.PI * 9f * phase);
+            return Mathf.Sin(2f * Mathf.PI * f * phase) * Mathf.Exp(-phase * 12f) * 0.5f;
+        });
+        if (village != null)
+        {
+            village.clip = villageClip;
+            village.loop = true;
+            village.volume = 0.12f;
+        }
     }
 
     // Background loop. Plays from launch on every screen.
     public void StartMusic()
     {
         if (!music.isPlaying) music.Play();
+        if (village != null && !village.isPlaying) village.Play();
         ApplySettings();
     }
 
@@ -54,8 +78,14 @@ public class Sfx
     public void ApplySettings()
     {
         music.mute = !Settings.Music;
+        music.volume = 0.22f * Settings.MusicVolume;
         oneShot.mute = !Settings.Sound;
         ambience.mute = !Settings.Sound;
+        if (village != null)
+        {
+            village.mute = !Settings.Music;
+            village.volume = 0.12f * Settings.MusicVolume;
+        }
     }
 
     // A 4-bar loop built in code: bass pulse, kick, hi-hat, and a short lead line.
@@ -107,10 +137,10 @@ public class Sfx
     {
         switch (type)
         {
-            case SfxType.Whistle: oneShot.PlayOneShot(whistle); break;
-            case SfxType.Tag: oneShot.PlayOneShot(tag); break;
-            case SfxType.Tackle: oneShot.PlayOneShot(tackle); break;
-            case SfxType.Score: oneShot.PlayOneShot(score); break;
+            case SfxType.Whistle: oneShot.PlayOneShot(whistles[Random.Range(0, whistles.Length)], Settings.EffectsVolume); break;
+            case SfxType.Tag: oneShot.PlayOneShot(tag, Settings.EffectsVolume); break;
+            case SfxType.Tackle: oneShot.PlayOneShot(tackle, Settings.EffectsVolume); break;
+            case SfxType.Score: oneShot.PlayOneShot(score, Settings.EffectsVolume); break;
         }
     }
 
@@ -122,6 +152,12 @@ public class Sfx
     public void StopCrowd()
     {
         ambience.Stop();
+    }
+
+    // The crowd is louder when the score is close (level 1) and quieter in a rout (level 0).
+    public void SetCrowdLevel(float level)
+    {
+        ambience.volume = Mathf.Lerp(0.06f, 0.2f, level) * Settings.EffectsVolume;
     }
 
     // Builds a mono clip from a function of time (in seconds).

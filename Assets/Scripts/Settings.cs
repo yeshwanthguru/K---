@@ -74,8 +74,43 @@ public static class Settings
         KitIndex = n;
     }
 
+    // Volume steps: 0, 25, 50, 75 or 100 per cent. Default 100.
+    static int VolumeStep(string key) => PlayerPrefs.GetInt(key, 4);
+    public static float MusicVolume => VolumeStep("vol_music") / 4f;
+    public static float EffectsVolume => VolumeStep("vol_fx") / 4f;
+    public static void CycleMusicVolume() { PlayerPrefs.SetInt("vol_music", (VolumeStep("vol_music") + 1) % 5); PlayerPrefs.Save(); }
+    public static void CycleEffectsVolume() { PlayerPrefs.SetInt("vol_fx", (VolumeStep("vol_fx") + 1) % 5); PlayerPrefs.Save(); }
+    public static string VolumeText(string key) => (VolumeStep(key) * 25) + "%";
+
+    // Text size: small, normal or large. Low-end phones also get a slightly smaller UI.
+    public static int TextSizeStep
+    {
+        get => PlayerPrefs.GetInt("set_textsize", 1);
+        set { PlayerPrefs.SetInt("set_textsize", value); PlayerPrefs.Save(); }
+    }
+    public static void CycleTextSize() => TextSizeStep = (TextSizeStep + 1) % 3;
+    public static string TextSizeName => TextSizeStep == 0 ? "SMALL" : TextSizeStep == 2 ? "LARGE" : "NORMAL";
+    public static float TextScale => (TextSizeStep == 0 ? 0.85f : TextSizeStep == 2 ? 1.25f : 1f) * (LowEnd ? 0.9f : 1f);
+
+    static bool GetFlag(string key, bool def) => PlayerPrefs.GetInt(key, def ? 1 : 0) == 1;
+    static void SetFlag(string key, bool v) { PlayerPrefs.SetInt(key, v ? 1 : 0); PlayerPrefs.Save(); }
+
+    // Colour-blind mode: the rival team is orange instead of red, which reads better against blue.
+    public static bool ColorBlind { get => GetFlag("set_colorblind", false); set => SetFlag("set_colorblind", value); }
+    public static Color RivalColor => ColorBlind ? new Color(1f, 0.7f, 0.1f) : new Color(0.95f, 0.3f, 0.2f);
+
+    // Haptics: LIGHT vibrates on scores; STRONG also vibrates on tackles.
+    public static bool StrongHaptics { get => GetFlag("set_haptic", false); set => SetFlag("set_haptic", value); }
+    public static bool Subtitles { get => GetFlag("set_subs", false); set => SetFlag("set_subs", value); }
+    public static bool ScreenShake { get => GetFlag("set_shake", true); set => SetFlag("set_shake", value); }
+    // Camera: FIXED stays still; FOLLOW pans gently toward the raider.
+    public static bool CameraFollow { get => GetFlag("set_camfollow", false); set => SetFlag("set_camfollow", value); }
+
+    static string OnOff(bool b) => b ? "ON" : "OFF";
+
     public static string Summary =>
-        $"Music: {(Music ? "ON" : "OFF")}     Sound: {(Sound ? "ON" : "OFF")}     Vibration: {(Vibration ? "ON" : "OFF")}\n" +
-        $"Low-end mode (30 fps): {(LowEnd ? "ON" : "OFF")}\n" +
-        $"Kit: {KitName} (tap KIT COLOUR to change)     Hard mode: {(HardUnlocked ? "unlocked" : "win a cup to unlock")}";
+        $"Music {OnOff(Music)}   Sound {OnOff(Sound)}   Vibration {OnOff(Vibration)}   Haptics {(StrongHaptics ? "STRONG" : "LIGHT")}\n" +
+        $"Music volume {VolumeText("vol_music")}   Effects volume {VolumeText("vol_fx")}   Text {TextSizeName}\n" +
+        $"Low-end {OnOff(LowEnd)}   Colour-blind {OnOff(ColorBlind)}   Subtitles {OnOff(Subtitles)}\n" +
+        $"Screen shake {OnOff(ScreenShake)}   Camera {(CameraFollow ? "FOLLOW" : "FIXED")}   Kit {KitName}   Hard mode {(HardUnlocked ? "unlocked" : "win a cup")}";
 }

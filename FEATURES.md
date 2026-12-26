@@ -190,3 +190,35 @@ Built:
 Fixed in this batch (found while checking): two string literals in Game.cs had raw line breaks, which would not compile (practice drill text and the drill result note).
 
 Not verified: nothing has been compiled. The economy numbers (prizes, wages, fan changes, sponsor, goal bonus) and the weather and home-advantage strength are first guesses to tune on a phone.
+
+## Batch 3 of the 100-feature list (items 51 to 75)
+
+- [x] 51. Colour-blind option: the rival team is orange instead of red
+- [x] 52. Text size option: small, normal or large, applied to existing text without a restart
+- [x] 53. Haptics option: LIGHT vibrates on scores, STRONG also on tackles (Unity's vibration call has no strength setting, so STRONG means more moments, not a stronger buzz)
+- [x] 54. Screen-shake toggle
+- [x] 55. Camera style: FIXED or FOLLOW (pans gently toward the raider)
+- [x] 56. Replay the tutorial from settings (MORE page)
+- [x] 57. Confirm before leaving a career (LEAVE or STAY)
+- [x] 58. Undo a formation pick within one second (UNDO button)
+- [x] 59. Stat explanations: tap a stat to read what it does (phones have no hover, so this is tap-to-explain)
+- [x] 60. One-time hints the first time each control is met
+- [x] 61. Subtitles for crowd and whistle cues (off by default)
+- [x] 62. Safe-area layout for the match HUD, so notches and rounded corners don't cover buttons (untested on a device)
+- [x] 63. Three save slots, shown and cycled on the title screen
+- [x] 64. Export and import a career as a text code (copy to clipboard, paste to import)
+- [x] 65. Low-end mode also makes text and UI about 10% smaller (a convenience, not a measured speed-up)
+- [x] 66. Crowd sound follows the score: louder when close, quieter in a rout
+- [x] 67. Three whistle sounds, picked at random
+- [x] 68. Separate music and effects volume, in steps of 25%
+- [x] 69. Village ambience loop (bird calls) under the music, on a fourth audio source
+- [x] 70. Bigger captions for key moments (scores, super tackles, all-out, out of bounds, captain's call, do-or-die), for two seconds
+- [ ] 71. Two-player pass-and-play on one phone: skipped. The match engine has one human side; a second player needs the other side controlled by hand, which is a larger change.
+- [ ] 72. Hot-seat quick match: skipped for the same reason as 71.
+- [ ] 73. Gauntlet for a pair of players: skipped for the same reason as 71.
+- [x] 74. Time attack: most points in three minutes (quick match menu, best score in records)
+- [x] 75. Survival defence: they always raid, and the match ends when they reach five points; the score is raids stopped (quick match menu, best in records)
+
+Batch 3 notes: the Settings screen is now two pages (MORE opens page 2). The MusicVolume and EffectsVolume settings are stored in PlayerPrefs. Save slot 1 keeps the original save key, so existing careers still load.
+
+Not verified: nothing has been compiled. The new screens, the slot button, the export and import flow and the safe-area layout need a check on a phone.

@@ -57,7 +57,7 @@ public static class UIBuilder
         var rt = Rect(parent, anchor, pos, sz);
         var t = rt.gameObject.AddComponent<Text>();
         t.font = Font;
-        t.fontSize = size;
+        t.fontSize = Mathf.RoundToInt(size * Settings.TextScale);
         t.text = content;
         t.color = Color.white;
         t.alignment = TextAnchor.MiddleCenter;
@@ -65,6 +65,18 @@ public static class UIBuilder
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
         return t;
+    }
+
+    // A full-screen rect inside the phone's safe area, so the in-match buttons stay clear of notches and rounded corners.
+    public static RectTransform SafeFill(Transform parent)
+    {
+        UnityEngine.Rect safe = Screen.safeArea;
+        var rt = Rect(parent, Vector2.zero, Vector2.zero, Vector2.zero);
+        rt.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
+        rt.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = Vector2.zero;
+        return rt;
     }
 
     // A button that reports press and release (for steering and tapping).

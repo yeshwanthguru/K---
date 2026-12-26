@@ -14,6 +14,8 @@ public class RecordBook
     public int bestGauntlet;
     public int lifetimeTags;
     public int prestige;
+    public int bestTimeAttack;
+    public int bestSurvival;
     public List<string> trophies = new List<string>();
 }
 
@@ -60,6 +62,18 @@ public static class Records
         Save();
     }
 
+    public static void AddTimeAttack(int points)
+    {
+        Book.bestTimeAttack = Mathf.Max(Book.bestTimeAttack, points);
+        Save();
+    }
+
+    public static void AddSurvival(int raidsStopped)
+    {
+        Book.bestSurvival = Mathf.Max(Book.bestSurvival, raidsStopped);
+        Save();
+    }
+
     // A state cup win lets the player start a new career with a head start.
     public static void AddPrestige()
     {
@@ -94,6 +108,7 @@ public static class Records
         sb.AppendLine($"Matches won: {b.matchesWon} of {b.matchesPlayed}");
         sb.AppendLine($"Seasons completed: {b.seasonsCompleted}    Championships: {b.championships}");
         sb.AppendLine($"Best gauntlet: {b.bestGauntlet} rounds cleared    Prestige: {b.prestige}");
+        sb.AppendLine($"Time attack best: {b.bestTimeAttack} points    Survival best: {b.bestSurvival} raids stopped");
         if (b.trophies.Count > 0)
         {
             sb.AppendLine("Trophy case:");

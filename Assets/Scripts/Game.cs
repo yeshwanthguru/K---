@@ -22,6 +22,15 @@ public class Game : MonoBehaviour
     Text streakText;
     Text statsLabel;
     string squadNote = "";
+    Text subtitleText;
+    float subtitleLeft, captionLeft, timeAttackLeft, restX, lastTextScale;
+    int quickKind;          // 0 normal quick match, 1 time attack, 2 survival
+    GameObject confirmPanel, settingsPage2, undoButton;
+    Text settingsText2;
+    Button slotButton;
+    InputField importInput;
+    string saveNote = "";
+    System.Collections.Generic.HashSet<string> hintsShown = new System.Collections.Generic.HashSet<string>();
     GameObject huddleSubButton, planButton, callButton;
     string hudStreak, hudPlan, hudRaiderSub;
     GameObject pausePanel, practicePanel;
@@ -74,15 +83,17 @@ public class Game : MonoBehaviour
     {
         Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
         BuildWorld();
-        sfx = new Sfx(gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>());
+        sfx = new Sfx(gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>());
         sfx.StartMusic();
         BuildUI();
+        lastTextScale = Settings.TextScale;
         ShowTitle();
     }
 
     void Update()
     {
         UpdateShake();
+        if (subtitleLeft > 0f && (subtitleLeft -= Time.unscaledDeltaTime) <= 0f) subtitleText.text = "";
         if (slowLeft > 0f)
         {
             slowLeft -= Time.unscaledDeltaTime;
@@ -90,6 +101,11 @@ public class Game : MonoBehaviour
         }
         if (match != null && !matchEnded && Input.GetKeyDown(KeyCode.Escape)) TogglePause();
         if (match == null || matchEnded || paused) return;
+        if (quickMode && quickKind == 1)
+        {
+            timeAttackLeft -= Time.unscaledDeltaTime;
+            if (timeAttackLeft <= 0f) match.StopClock();
+        }
 
         float lane = (rightButton.IsHeld ? 1f : 0f) - (leftButton.IsHeld ? 1f : 0f);
         if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) lane += 1f;
@@ -125,6 +141,7 @@ public class Game : MonoBehaviour
     void OnMatchEvent(SfxType type)
     {
         sfx.Play(type);
+        if (Settings.Subtitles) ShowSubtitle(type);
         switch (type)
         {
             case SfxType.Score:
@@ -137,13 +154,22 @@ public class Game : MonoBehaviour
                 break;
             case SfxType.Tackle:
                 Shake(0.12f, 0.25f);
-                if (Settings.Vibration) Handheld.Vibrate();
+                if (Settings.Vibration && Settings.StrongHaptics) Handheld.Vibrate();
                 break;
         }
     }
 
+    // Crowd and whistle cues written out, for anyone who needs them.
+    void ShowSubtitle(SfxType type)
+    {
+        subtitleText.text = type == SfxType.Whistle ? "(whistle)" : type == SfxType.Tag ? "(crowd: ooh!)"
+            : type == SfxType.Tackle ? "(crowd: thud)" : "(crowd: ROAR!)";
+        subtitleLeft = 1.2f;
+    }
+
     void Shake(float amount, float seconds)
     {
+        if (!Settings.ScreenShake) return;
         shakeAmount = amount;
         shakeLeft = seconds;
     }
@@ -157,11 +183,11 @@ public class Game : MonoBehaviour
         {
             shakeLeft -= Time.unscaledDeltaTime;
             float strength = shakeAmount * Mathf.Clamp01(shakeLeft / 0.25f);
-            camTransform.position = camBase + Random.insideUnitSphere * strength;
+            camTransform.position = CameraRest() + Random.insideUnitSphere * strength;
         }
-        else if (camTransform.position != camBase)
+        else
         {
-            camTransform.position = camBase;
+            camTransform.position = CameraRest();
         }
 
         if (mainCam != null)
@@ -174,6 +200,35 @@ public class Game : MonoBehaviour
             }
             if (!Mathf.Approximately(mainCam.fieldOfView, fov)) mainCam.fieldOfView = fov;
         }
+    }
+
+    // Where the camera rests: fixed, or panning gently toward the raider when camera follow is on.
+    Vector3 CameraRest()
+    {
+        float target = Settings.CameraFollow && match != null ? Mathf.Clamp(match.RaiderX * 0.5f, -4f, 4f) : 0f;
+        restX = Mathf.Lerp(restX, target, Time.unscaledDeltaTime * 4f);
+        return new Vector3(camBase.x + restX, camBase.y, camBase.z);
+    }
+
+    // Changes the text size everywhere on screen, without rebuilding the UI.
+    void RescaleText()
+    {
+        float s = Settings.TextScale;
+        float ratio = s / lastTextScale;
+        foreach (Text t in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            t.fontSize = Mathf.RoundToInt(t.fontSize * ratio);
+        lastTextScale = s;
+    }
+
+    // A one-time tip, the first time the player meets a control. Never shown again on this phone.
+    void Hint(string id, string text)
+    {
+        if (hintsShown.Contains(id)) return;
+        hintsShown.Add(id);
+        if (PlayerPrefs.GetInt("hint_" + id, 0) == 1) return;
+        PlayerPrefs.SetInt("hint_" + id, 1);
+        PlayerPrefs.Save();
+        eventText.text = text;
     }
 
     // Narrows the lens for a short moment: used on tags, scores and all-outs.
@@ -241,6 +296,11 @@ public class Game : MonoBehaviour
         UIBuilder.Label(titlePanel.transform, "Tamil Nadu Kabaddi Cup", 56, Center, new Vector2(0, 140), new Vector2(1400, 100));
         challengeLabel = UIBuilder.Label(titlePanel.transform, "", 34, Center, new Vector2(0, 60), new Vector2(1500, 50));
         statsLabel = UIBuilder.Label(titlePanel.transform, "", 30, Center, new Vector2(0, -515), new Vector2(1600, 40));
+        slotButton = UIBuilder.MenuButton(titlePanel.transform, "SLOT", new Vector2(0, 0), new Vector2(460, 110), CycleSlot);
+        var slotRect = (RectTransform)slotButton.transform;
+        slotRect.anchorMin = new Vector2(1f, 1f);
+        slotRect.anchorMax = new Vector2(1f, 1f);
+        slotRect.anchoredPosition = new Vector2(-260, -100);
         UIBuilder.MenuButton(titlePanel.transform, "PLAY", new Vector2(-300, -60), new Vector2(420, 150), CreateCareer);
         UIBuilder.MenuButton(titlePanel.transform, "GAUNTLET", new Vector2(300, -60), new Vector2(420, 150), StartGauntlet);
         continueButton = UIBuilder.MenuButton(titlePanel.transform, "CONTINUE", new Vector2(-560, -230), new Vector2(420, 150), ContinueCareer).gameObject;
@@ -261,7 +321,9 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(quickPanel.transform, "EASY", new Vector2(-520, 0), new Vector2(400, 150), () => StartQuickMatch(0.4f));
         UIBuilder.MenuButton(quickPanel.transform, "NORMAL", new Vector2(0, 0), new Vector2(400, 150), () => StartQuickMatch(0.7f));
         UIBuilder.MenuButton(quickPanel.transform, "HARD", new Vector2(520, 0), new Vector2(400, 150), () => StartQuickMatch(1.0f));
-        UIBuilder.MenuButton(quickPanel.transform, "BACK", new Vector2(0, -250), new Vector2(420, 140), ShowTitle);
+        UIBuilder.MenuButton(quickPanel.transform, "TIME ATTACK", new Vector2(-260, -130), new Vector2(460, 130), () => StartQuickMatch(0.7f, 1));
+        UIBuilder.MenuButton(quickPanel.transform, "SURVIVAL", new Vector2(260, -130), new Vector2(460, 130), () => StartQuickMatch(0.7f, 2));
+        UIBuilder.MenuButton(quickPanel.transform, "BACK", new Vector2(0, -300), new Vector2(420, 140), ShowTitle);
 
         creationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(creationPanel.transform, "Your Career", 70, Center, new Vector2(0, 380), new Vector2(1400, 120));
@@ -298,11 +360,12 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(squadPanel.transform, "RETIRE + MENTOR", new Vector2(300, -440), new Vector2(480, 120),
             () => { squadNote = career.RetireAndMentor(); RefreshSquad(); });
 
-        hud = UIBuilder.Fill(canvas).gameObject;
+        hud = UIBuilder.SafeFill(canvas).gameObject;
         scoreText = UIBuilder.Label(hud.transform, "", 60, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1600, 100));
         infoText = UIBuilder.Label(hud.transform, "", 32, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1700, 70));
         eventText = UIBuilder.Label(hud.transform, "", 40, Center, new Vector2(0, 150), new Vector2(1200, 80));
         timerText = UIBuilder.Label(hud.transform, "", 56, new Vector2(1f, 1f), new Vector2(-180, -70), new Vector2(300, 100));
+        subtitleText = UIBuilder.Label(hud.transform, "", 36, Center, new Vector2(0, 230), new Vector2(1000, 60));
 
         leftButton = UIBuilder.ActionButton(hud.transform, "LEFT", Vector2.zero, new Vector2(230, 160), new Vector2(280, 200))
             .GetComponent<HoldButton>();
@@ -326,6 +389,9 @@ public class Game : MonoBehaviour
         huddleSubButton.SetActive(false);
         planButton.SetActive(false);
         callButton.SetActive(false);
+        undoButton = UIBuilder.ActionButton(hud.transform, "UNDO", new Vector2(0.5f, 0f), new Vector2(0, 420), new Vector2(300, 120),
+            () => { if (match != null) match.UndoFormation(); }).gameObject;
+        undoButton.SetActive(false);
 
         formationPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.35f)).gameObject;
         UIBuilder.Label(formationPanel.transform, "Pick your defence", 52, Center, new Vector2(0, 260), new Vector2(1400, 100));
@@ -339,13 +405,33 @@ public class Game : MonoBehaviour
 
         settingsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(settingsPanel.transform, "Settings", 70, Center, new Vector2(0, 340), new Vector2(1400, 120));
-        settingsText = UIBuilder.Label(settingsPanel.transform, "", 40, Center, new Vector2(0, 180), new Vector2(1600, 120));
-        UIBuilder.MenuButton(settingsPanel.transform, "MUSIC", new Vector2(-600, -60), new Vector2(460, 150), () => ToggleSetting(0));
-        UIBuilder.MenuButton(settingsPanel.transform, "SOUND", new Vector2(0, -60), new Vector2(460, 150), () => ToggleSetting(1));
-        UIBuilder.MenuButton(settingsPanel.transform, "VIBRATION", new Vector2(600, -60), new Vector2(460, 150), () => ToggleSetting(2));
-        UIBuilder.MenuButton(settingsPanel.transform, "LOW-END MODE", new Vector2(0, -210), new Vector2(560, 140), () => ToggleSetting(3));
-        UIBuilder.MenuButton(settingsPanel.transform, "KIT COLOUR", new Vector2(600, -210), new Vector2(420, 140), () => ToggleSetting(4));
-        UIBuilder.MenuButton(settingsPanel.transform, "BACK", new Vector2(0, -380), new Vector2(420, 140), ShowTitle);
+        settingsText = UIBuilder.Label(settingsPanel.transform, "", 34, Center, new Vector2(0, 200), new Vector2(1700, 200));
+        UIBuilder.MenuButton(settingsPanel.transform, "MUSIC", new Vector2(-600, -40), new Vector2(460, 130), () => ToggleSetting(0));
+        UIBuilder.MenuButton(settingsPanel.transform, "SOUND", new Vector2(0, -40), new Vector2(460, 130), () => ToggleSetting(1));
+        UIBuilder.MenuButton(settingsPanel.transform, "VIBRATION", new Vector2(600, -40), new Vector2(460, 130), () => ToggleSetting(2));
+        UIBuilder.MenuButton(settingsPanel.transform, "MUSIC VOLUME", new Vector2(-600, -170), new Vector2(460, 130), () => ToggleSetting(5));
+        UIBuilder.MenuButton(settingsPanel.transform, "EFFECTS VOLUME", new Vector2(0, -170), new Vector2(460, 130), () => ToggleSetting(6));
+        UIBuilder.MenuButton(settingsPanel.transform, "HAPTICS", new Vector2(600, -170), new Vector2(460, 130), () => ToggleSetting(7));
+        UIBuilder.MenuButton(settingsPanel.transform, "TEXT SIZE", new Vector2(-600, -300), new Vector2(460, 130), () => ToggleSetting(8));
+        UIBuilder.MenuButton(settingsPanel.transform, "COLOUR-BLIND", new Vector2(0, -300), new Vector2(460, 130), () => ToggleSetting(9));
+        UIBuilder.MenuButton(settingsPanel.transform, "SUBTITLES", new Vector2(600, -300), new Vector2(460, 130), () => ToggleSetting(10));
+        UIBuilder.MenuButton(settingsPanel.transform, "MORE", new Vector2(-300, -430), new Vector2(420, 130), ShowSettingsPage2);
+        UIBuilder.MenuButton(settingsPanel.transform, "BACK", new Vector2(300, -430), new Vector2(420, 130), ShowTitle);
+
+        // Page 2: low-end, kit colour, tutorial, shake and camera, and save export and import.
+        settingsPage2 = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
+        UIBuilder.Label(settingsPage2.transform, "Settings (more)", 70, Center, new Vector2(0, 440), new Vector2(1400, 120));
+        settingsText2 = UIBuilder.Label(settingsPage2.transform, "", 34, Center, new Vector2(0, 250), new Vector2(1700, 200));
+        UIBuilder.MenuButton(settingsPage2.transform, "LOW-END MODE", new Vector2(-600, -40), new Vector2(460, 130), () => ToggleSetting(3));
+        UIBuilder.MenuButton(settingsPage2.transform, "KIT COLOUR", new Vector2(0, -40), new Vector2(460, 130), () => ToggleSetting(4));
+        UIBuilder.MenuButton(settingsPage2.transform, "TUTORIAL", new Vector2(600, -40), new Vector2(460, 130), ReplayTutorial);
+        UIBuilder.MenuButton(settingsPage2.transform, "SCREEN SHAKE", new Vector2(-600, -170), new Vector2(460, 130), () => ToggleSetting(11));
+        UIBuilder.MenuButton(settingsPage2.transform, "CAMERA", new Vector2(0, -170), new Vector2(460, 130), () => ToggleSetting(12));
+        UIBuilder.MenuButton(settingsPage2.transform, "EXPORT SAVE", new Vector2(-300, -300), new Vector2(420, 130), ExportSave);
+        UIBuilder.MenuButton(settingsPage2.transform, "IMPORT SAVE", new Vector2(300, -300), new Vector2(420, 130), ImportSave);
+        importInput = MakeInputField(settingsPage2.transform, new Vector2(-300, -430), new Vector2(1000, 110), 0);
+        UIBuilder.MenuButton(settingsPage2.transform, "BACK", new Vector2(600, -430), new Vector2(420, 130), ShowSettings);
+        settingsPage2.SetActive(false);
 
         resultPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         resultText = UIBuilder.Label(resultPanel.transform, "", 34, Center, new Vector2(0, 170), new Vector2(1600, 460));
@@ -365,10 +451,17 @@ public class Game : MonoBehaviour
         UIBuilder.Label(pausePanel.transform, "Paused", 90, Center, new Vector2(0, 280), new Vector2(1400, 160));
         UIBuilder.Label(pausePanel.transform, "Quitting goes back to the title. Your career resumes from the last save.", 36, Center, new Vector2(0, 100), new Vector2(1400, 120));
         UIBuilder.MenuButton(pausePanel.transform, "RESUME", new Vector2(0, -60), new Vector2(520, 150), TogglePause);
-        UIBuilder.MenuButton(pausePanel.transform, "QUIT TO TITLE", new Vector2(0, -240), new Vector2(560, 150), ShowTitle);
+        UIBuilder.MenuButton(pausePanel.transform, "QUIT TO TITLE", new Vector2(0, -240), new Vector2(560, 150), AskQuit);
         difficultyButton = UIBuilder.MenuButton(pausePanel.transform, "DIFFICULTY", new Vector2(-300, -400), new Vector2(520, 130), CycleDifficulty);
         handedButton = UIBuilder.MenuButton(pausePanel.transform, "HANDED", new Vector2(300, -400), new Vector2(520, 130), ToggleHanded);
         pausePanel.SetActive(false);
+
+        confirmPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.95f)).gameObject;
+        UIBuilder.Label(confirmPanel.transform, "Leave this match?", 70, Center, new Vector2(0, 200), new Vector2(1400, 120));
+        UIBuilder.Label(confirmPanel.transform, "A career is saved after each match, so you can continue it from the title. The match in progress is lost.", 36, Center, new Vector2(0, 40), new Vector2(1400, 200));
+        UIBuilder.MenuButton(confirmPanel.transform, "LEAVE", new Vector2(-300, -180), new Vector2(420, 140), ShowTitle);
+        UIBuilder.MenuButton(confirmPanel.transform, "STAY", new Vector2(300, -180), new Vector2(420, 140), CancelQuit);
+        confirmPanel.SetActive(false);
 
         practicePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(practicePanel.transform, "Practice Drills", 70, Center, new Vector2(0, 360), new Vector2(1400, 120));
@@ -410,6 +503,8 @@ public class Game : MonoBehaviour
         boardPanel.SetActive(active == boardPanel);
         if (eventPanel != null) eventPanel.SetActive(active == eventPanel);
         if (settingsPanel != null) settingsPanel.SetActive(active == settingsPanel);
+        if (settingsPage2 != null) settingsPage2.SetActive(active == settingsPage2);
+        if (confirmPanel != null && active != confirmPanel && active != hud) confirmPanel.SetActive(false);
 
         // The screen stays on only during a match, so menus still let the phone sleep.
         Screen.sleepTimeout = active == hud ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
@@ -423,20 +518,88 @@ public class Game : MonoBehaviour
 
     void ToggleSetting(int which)
     {
-        if (which == 0) Settings.Music = !Settings.Music;
-        else if (which == 1) Settings.Sound = !Settings.Sound;
-        else if (which == 2) Settings.Vibration = !Settings.Vibration;
-        else if (which == 4) Settings.CycleKit();
-        else
+        switch (which)
         {
-            Settings.LowEnd = !Settings.LowEnd;
-            Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+            case 0: Settings.Music = !Settings.Music; break;
+            case 1: Settings.Sound = !Settings.Sound; break;
+            case 2: Settings.Vibration = !Settings.Vibration; break;
+            case 3:
+                Settings.LowEnd = !Settings.LowEnd;
+                Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+                break;
+            case 4: Settings.CycleKit(); break;
+            case 5: Settings.CycleMusicVolume(); break;
+            case 6: Settings.CycleEffectsVolume(); break;
+            case 7: Settings.StrongHaptics = !Settings.StrongHaptics; break;
+            case 8: Settings.CycleTextSize(); break;
+            case 9: Settings.ColorBlind = !Settings.ColorBlind; break;
+            case 10: Settings.Subtitles = !Settings.Subtitles; break;
+            case 11: Settings.ScreenShake = !Settings.ScreenShake; break;
+            case 12: Settings.CameraFollow = !Settings.CameraFollow; break;
         }
         sfx?.ApplySettings();
+        RescaleText();
         RefreshSettingsText();
     }
 
-    void RefreshSettingsText() => settingsText.text = Settings.Summary;
+    void RefreshSettingsText()
+    {
+        settingsText.text = Settings.Summary;
+        if (settingsText2 != null) settingsText2.text = Settings.Summary + "\n" + saveNote;
+    }
+
+    void ShowSettingsPage2()
+    {
+        RefreshSettingsText();
+        SetOnly(settingsPage2);
+    }
+
+    void ReplayTutorial() => ShowStory(Story.Tutorial, ShowSettings);
+
+    void ExportSave()
+    {
+        string code = SaveSystem.Export();
+        if (code == "") saveNote = "Nothing to export in this slot yet.";
+        else
+        {
+            GUIUtility.systemCopyBuffer = code;
+            saveNote = "Save copied. Keep it somewhere safe; paste it back with IMPORT SAVE.";
+        }
+        RefreshSettingsText();
+    }
+
+    void ImportSave()
+    {
+        Tournament c = SaveSystem.Import(importInput.text);
+        if (c == null) saveNote = "That text is not a valid career save.";
+        else
+        {
+            SaveSystem.Save(c);
+            importInput.text = "";
+            saveNote = $"Career imported into slot {SaveSystem.Slot + 1}.";
+        }
+        RefreshSettingsText();
+    }
+
+    void CycleSlot()
+    {
+        SaveSystem.Slot = (SaveSystem.Slot + 1) % SaveSystem.Slots;
+        ShowTitle();
+    }
+
+    // Leaving a career asks first. Quick matches leave straight away.
+    void AskQuit()
+    {
+        if (career == null || quickMode) { ShowTitle(); return; }
+        pausePanel.SetActive(false);
+        confirmPanel.SetActive(true);
+    }
+
+    void CancelQuit()
+    {
+        confirmPanel.SetActive(false);
+        pausePanel.SetActive(true);
+    }
 
     void ShowRecords()
     {
@@ -456,6 +619,7 @@ public class Game : MonoBehaviour
         {
             hudYourScore = match.YourScore;
             hudTheirScore = match.TheirScore;
+            sfx.SetCrowdLevel(1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f));
             scoreText.text = quickMode
                 ? (gauntlet ? $"Gauntlet round {gauntletRound}    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
                     : $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}")
@@ -472,7 +636,15 @@ public class Game : MonoBehaviour
         {
             hudEvent = match.LastEvent;
             eventText.text = hudEvent;
+            // Key moments get a bigger caption for two seconds.
+            bool bigMoment = hudEvent.Contains("scored") || hudEvent.Contains("SUPER") || hudEvent.Contains("MEGA")
+                || hudEvent.Contains("ALL-OUT") || hudEvent.Contains("Great tackle") || hudEvent.Contains("OUT OF BOUNDS")
+                || hudEvent.Contains("DOUBLE") || hudEvent.Contains("CAPTAIN") || hudEvent.Contains("DO-OR-DIE");
+            eventText.fontSize = Mathf.RoundToInt((bigMoment ? 64 : 40) * Settings.TextScale);
+            captionLeft = bigMoment ? 2f : 0f;
         }
+        if (captionLeft > 0f && (captionLeft -= Time.unscaledDeltaTime) <= 0f)
+            eventText.fontSize = Mathf.RoundToInt(40 * Settings.TextScale);
 
         bool yourRaid = match.Phase == MatchPhase.YourRaid;
         bool theirRaid = match.Phase == MatchPhase.TheirRaid;
@@ -498,9 +670,14 @@ public class Game : MonoBehaviour
         }
 
         bool huddle = match.YourRaidNext;
+        if (yourRaid) Hint("raid", "Steer LEFT and RIGHT. TAG a defender in reach, then get back before the tackle.");
+        if (theirRaid) Hint("defend", "Steer to shadow the raider, and press TACKLE when he is close.");
+        if (huddle) Hint("huddle", "Before your raid: SUB RAIDER brings a fresh raider, PLAN picks ATTACK, BALANCED or SAFE.");
+        if (match.Phase == MatchPhase.Formation) Hint("formation", "Pick a defence: WIDE spreads your defenders, TIGHT packs them in close.");
         huddleSubButton.SetActive(huddle);
         planButton.SetActive(huddle);
         callButton.SetActive(yourRaid && match.CaptainCallReady);
+        undoButton.SetActive(match.CanUndo);
         if (huddle)
         {
             string plan = "PLAN: " + match.PlanName;
@@ -509,7 +686,9 @@ public class Game : MonoBehaviour
             string raiderSub = subsOpen ? $"SUB RAIDER ({match.SubsLeft})" : "NO SUBS";
             if (raiderSub != hudRaiderSub) { hudRaiderSub = raiderSub; huddleSubButton.GetComponentInChildren<Text>().text = raiderSub; }
         }
-        string streak = $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}" +
+        string streak = quickMode && quickKind == 1 ? $"Time left: {Mathf.CeilToInt(Mathf.Max(0f, timeAttackLeft))}s    Points: {match.YourScore}"
+            : quickMode && quickKind == 2 ? $"Raids stopped: {match.RaidsStopped}    Lives left: {match.LivesLeft}"
+            : $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}" +
             (quickMode ? "" : $"\n{match.WeatherName} weather, {match.CourtName} court");
         if (streak != hudStreak) { hudStreak = streak; streakText.text = streak; }
 
@@ -572,6 +751,7 @@ public class Game : MonoBehaviour
     void StartDrill(int index)
     {
         career = null;
+        quickKind = 0;
         quickMode = true;
         drillIndex = index;
         quickOpponentCity = "Drill";
@@ -616,6 +796,7 @@ public class Game : MonoBehaviour
     void StartGauntletRound()
     {
         quickMode = true;
+        quickKind = 0;
         drillIndex = -1;
         paused = false;
         bench = new System.Collections.Generic.List<PlayerData>();
@@ -722,7 +903,7 @@ public class Game : MonoBehaviour
         boardText.text = Board.Text();
     }
 
-    static InputField MakeInputField(Transform parent, Vector2 pos, Vector2 size)
+    static InputField MakeInputField(Transform parent, Vector2 pos, Vector2 size, int limit = 16)
     {
         var go = new GameObject("NameInput", typeof(RectTransform), typeof(Image), typeof(InputField));
         go.transform.SetParent(parent, false);
@@ -738,7 +919,7 @@ public class Game : MonoBehaviour
         Text text = UIBuilder.Label(go.transform, "", 40, Center, Vector2.zero, size - new Vector2(20, 10));
         text.alignment = TextAnchor.MiddleLeft;
         input.textComponent = text;
-        input.characterLimit = 16;
+        input.characterLimit = limit;
         return input;
     }
 
@@ -785,6 +966,8 @@ public class Game : MonoBehaviour
         if (pausePanel != null) pausePanel.SetActive(false);
         gauntlet = false;
         continueButton.SetActive(SaveSystem.HasSave);
+        slotButton.GetComponentInChildren<Text>().text = $"SLOT {SaveSystem.Slot + 1}: " + (SaveSystem.HasSave ? "SAVED" : "EMPTY");
+        if (confirmPanel != null) confirmPanel.SetActive(false);
         challengeLabel.text = Challenges.Describe();
         statsLabel.text = Streak.Text() + "     " + Records.LifetimeText();
         SetOnly(titlePanel);
@@ -792,6 +975,11 @@ public class Game : MonoBehaviour
 
     void CreateCareer()
     {
+        if (SaveSystem.HasSave)
+        {
+            challengeLabel.text = "This slot already has a career. Continue it, or switch to an empty slot.";
+            return;
+        }
         Reroll();
         SetOnly(creationPanel);
     }
@@ -863,14 +1051,14 @@ public class Game : MonoBehaviour
     }
 
     // A one-off match with random squads. Nothing is saved, and the career is not touched.
-    void StartQuickMatch(float difficulty)
+    void StartQuickMatch(float difficulty, int kind = 0)
     {
         // First time only: show the tutorial, then start the same match.
         if (PlayerPrefs.GetInt(GuideKey, 0) == 0)
         {
             PlayerPrefs.SetInt(GuideKey, 1);
             PlayerPrefs.Save();
-            ShowStory(Story.Tutorial, () => StartQuickMatch(difficulty));
+            ShowStory(Story.Tutorial, () => StartQuickMatch(difficulty, kind));
             return;
         }
 
@@ -884,7 +1072,10 @@ public class Game : MonoBehaviour
         Team opponent = Team.Create(quickOpponentCity, 3);
 
         match?.Dispose();
-        match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty);
+        match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty, -1, kind == 0 ? 6 : 999);
+        match.SetSurvival(kind == 2 ? 5 : 0);
+        quickKind = kind;
+        timeAttackLeft = 180f;
         match.OnEvent = OnMatchEvent;
         sfx.StartCrowd();
         matchEnded = false;
@@ -924,6 +1115,21 @@ public class Game : MonoBehaviour
                     challengeNote = $"\n\nGAUNTLET OVER: {cleared} round(s) cleared.";
                     ShowReport(ShowTitle);
                 }
+                return;
+            }
+            if (quickKind != 0)
+            {
+                if (quickKind == 1)
+                {
+                    Records.AddTimeAttack(match.YourScore);
+                    challengeNote = $"\n\nTIME ATTACK: {match.YourScore} points in three minutes.";
+                }
+                else
+                {
+                    Records.AddSurvival(match.RaidsStopped);
+                    challengeNote = $"\n\nSURVIVAL: {match.RaidsStopped} raids stopped.";
+                }
+                ShowReport(ShowTitle);
                 return;
             }
             if (drillIndex >= 0)
@@ -1041,8 +1247,19 @@ public class Game : MonoBehaviour
 
     void TrainStat(StatType s)
     {
-        career.Train(s);
+        bool ok = career.Train(s);
+        squadNote = (ok ? "Trained. " : "Can't train that now. ") + StatInfo(s);
         RefreshSquad();
+    }
+
+    // What each stat does in a match. Shown when a stat is tapped.
+    static string StatInfo(StatType s)
+    {
+        if (s == StatType.Speed) return "SPEED: how fast the raider runs on a raid.";
+        if (s == StatType.Breath) return "BREATH: how long the raider has before the raid ends.";
+        if (s == StatType.Strength) return "STRENGTH: how hard the raider is to stop in a tackle.";
+        if (s == StatType.Raid) return "RAID: how far the raider reaches to tag a defender.";
+        return "DEFENCE: how often your defender's tackle lands.";
     }
 
     void CycleCaptain()
