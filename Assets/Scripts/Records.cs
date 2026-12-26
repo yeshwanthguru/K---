@@ -18,6 +18,7 @@ public class RecordBook
     public int bestSurvival;
     public List<string> seasonLog = new List<string>(); // one line per finished season, newest last
     public List<string> trophies = new List<string>();
+    public List<int> seasonWins = new List<int>(); // wins in each finished season, newest last
 }
 
 public static class Records
@@ -34,6 +35,7 @@ public static class Records
                 if (PlayerPrefs.HasKey(Key)) book = JsonUtility.FromJson<RecordBook>(PlayerPrefs.GetString(Key));
                 if (book == null) book = new RecordBook();
                 if (book.trophies == null) book.trophies = new List<string>();
+                if (book.seasonWins == null) book.seasonWins = new List<int>();
             }
             return book;
         }
@@ -75,6 +77,16 @@ public static class Records
         while (Book.seasonLog.Count > 10) Book.seasonLog.RemoveAt(0);
         Save();
     }
+
+    public static void AddSeasonWins(int wins)
+    {
+        Book.seasonWins.Add(wins);
+        while (Book.seasonWins.Count > 10) Book.seasonWins.RemoveAt(0);
+        Save();
+    }
+
+    // Forgets the cached book so the next read starts from a clean record (used by ERASE ALL DATA).
+    public static void Reset() => book = null;
 
     public static void AddSurvival(int raidsStopped)
     {
@@ -121,6 +133,11 @@ public static class Records
         {
             sb.AppendLine("Season archive:");
             for (int i = Mathf.Max(0, b.seasonLog.Count - 5); i < b.seasonLog.Count; i++) sb.AppendLine("  " + b.seasonLog[i]);
+        }
+        if (b.seasonWins.Count > 0)
+        {
+            sb.AppendLine("Wins per season (last ten):");
+            foreach (int w in b.seasonWins) sb.AppendLine($"  {new string('#', Mathf.Max(0, w))} {w}");
         }
         if (b.trophies.Count > 0)
         {

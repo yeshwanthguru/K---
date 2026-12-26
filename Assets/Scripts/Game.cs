@@ -94,7 +94,7 @@ public class Game : MonoBehaviour
 
     void Awake()
     {
-        Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+        Application.targetFrameRate = FrameRate();
         BuildWorld();
         sfx = new Sfx(gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>());
         sfx.StartMusic();
@@ -107,6 +107,7 @@ public class Game : MonoBehaviour
     void Update()
     {
         UpdateShake();
+        UpdateFrameRate();
         Confetti.Tick(Time.unscaledDeltaTime);
         if (scoreText != null) scoreText.transform.localScale = Vector3.one * (1f + 0.3f * scorePunch);
         if (scorePunch > 0f) scorePunch = Mathf.Max(0f, scorePunch - Time.unscaledDeltaTime * 3f);
@@ -122,7 +123,7 @@ public class Game : MonoBehaviour
         if (match == null || matchEnded || paused) return;
         if (match.TossOpen) return;
         clapLeft -= Time.unscaledDeltaTime;
-        if (clapLeft <= 0f)
+        if (clapLeft <= 0f && !Settings.BatterySaver)
         {
             // The crowd chants faster when the score is close.
             float closeness = 1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f);
@@ -136,6 +137,7 @@ public class Game : MonoBehaviour
         }
 
         float lane = (rightButton.IsHeld ? 1f : 0f) - (leftButton.IsHeld ? 1f : 0f);
+        lane += Input.GetAxisRaw("Horizontal"); // gamepad left stick, through the default Horizontal axis
         if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) lane += 1f;
         if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) lane -= 1f;
         match.LaneInput = Mathf.Clamp(lane, -1f, 1f);
@@ -479,12 +481,16 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(settingsPage3.transform, "TACKLE SLOW-MO", new Vector2(600, -40), new Vector2(460, 130), () => ToggleSetting(17));
         UIBuilder.MenuButton(settingsPage3.transform, "SKIP TIPS", new Vector2(-600, -170), new Vector2(460, 130), () => ToggleSetting(18));
         UIBuilder.MenuButton(settingsPage3.transform, "CREDITS", new Vector2(0, -170), new Vector2(460, 130), ShowCredits);
+        UIBuilder.MenuButton(settingsPage3.transform, "BATTERY SAVER", new Vector2(0, -300), new Vector2(460, 130), () => ToggleSetting(19));
+        UIBuilder.MenuButton(settingsPage3.transform, "BUG REPORT", new Vector2(-600, -300), new Vector2(460, 130), CopyBugReport);
+        UIBuilder.MenuButton(settingsPage3.transform, "STATS CSV", new Vector2(600, -300), new Vector2(460, 130), ExportStatsCsv);
+        UIBuilder.MenuButton(settingsPage3.transform, "ERASE ALL DATA", new Vector2(-600, -430), new Vector2(460, 130), EraseAllData);
         UIBuilder.MenuButton(settingsPage3.transform, "BACK", new Vector2(600, -170), new Vector2(460, 130), ShowSettingsPage2);
         settingsPage3.SetActive(false);
 
         creditsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
         UIBuilder.Label(creditsPanel.transform, "Credits", 70, Center, new Vector2(0, 400), new Vector2(1400, 120));
-        UIBuilder.Label(creditsPanel.transform, "Kabaddi: Tamil Nadu Cup\n" + "All code, sound effects and music are original, generated in code.\n" + "No licensed music, real players, kits, emblems or 3D models are used.\n" + "Teams, players and kits are fictional.\n" + "No ads, no tracking, no internet use. Works offline.", 34, Center, new Vector2(0, 80), new Vector2(1600, 420));
+        UIBuilder.Label(creditsPanel.transform, "Kabaddi: Tamil Nadu Cup\n" + "All code, sound effects and music are original, generated in code.\n" + "No licensed music, real players, kits, emblems or 3D models are used.\n" + "Teams, players and kits are fictional.\n" + "No ads, no tracking, no internet use. Works offline.\n" + "All saves and records stay on this phone. Nothing is sent anywhere.", 34, Center, new Vector2(0, 80), new Vector2(1600, 420));
         UIBuilder.MenuButton(creditsPanel.transform, "BACK", new Vector2(0, -330), new Vector2(460, 130), ShowSettingsPage3);
         creditsPanel.SetActive(false);
 
@@ -617,7 +623,7 @@ public class Game : MonoBehaviour
             case 2: Settings.Vibration = !Settings.Vibration; break;
             case 3:
                 Settings.LowEnd = !Settings.LowEnd;
-                Application.targetFrameRate = Settings.LowEnd ? 30 : 60;
+                Application.targetFrameRate = FrameRate();
                 break;
             case 4: Settings.CycleKit(); break;
             case 5: Settings.CycleMusicVolume(); break;
@@ -634,6 +640,7 @@ public class Game : MonoBehaviour
             case 16: Settings.HighContrast = !Settings.HighContrast; ApplyContrast(); break;
             case 17: Settings.TackleSlow = !Settings.TackleSlow; break;
             case 18: Settings.SkipTips = !Settings.SkipTips; break;
+            case 19: Settings.BatterySaver = !Settings.BatterySaver; Application.targetFrameRate = FrameRate(); break;
         }
         sfx?.ApplySettings();
         RescaleText();
@@ -644,7 +651,7 @@ public class Game : MonoBehaviour
     {
         settingsText.text = Settings.Summary;
         if (settingsText2 != null) settingsText2.text = Settings.Summary + "\n" + saveNote;
-        if (settingsText3 != null) settingsText3.text = Settings.ExtraSummary;
+        if (settingsText3 != null) settingsText3.text = Settings.ExtraSummary + "\n" + saveNote;
     }
 
     void ShowSettingsPage2()
@@ -660,6 +667,89 @@ public class Game : MonoBehaviour
     }
 
     void ShowCredits() => SetOnly(creditsPanel);
+
+    // Frame rate: 30 for low-end, battery saver, or a phone that could not hold 40 frames a second.
+    int FrameRate() => Settings.LowEnd || Settings.BatterySaver || autoLowFps ? 30 : 60;
+
+    // Checked every three seconds. A phone that averages under 40 frames a second drops to 30 for smoother play.
+    void UpdateFrameRate()
+    {
+        if (autoLowFps || Settings.LowEnd || Settings.BatterySaver) return;
+        fpsTime += Time.unscaledDeltaTime;
+        fpsFrames++;
+        if (fpsTime < 3f) return;
+        float avgFps = fpsFrames / fpsTime;
+        fpsTime = 0f;
+        fpsFrames = 0;
+        if (avgFps < 40f)
+        {
+            autoLowFps = true;
+            Application.targetFrameRate = 30;
+        }
+    }
+
+    // Copies device and settings details to the clipboard for a bug report. Nothing is sent by the game.
+    void CopyBugReport()
+    {
+        string report = "Kabaddi: Tamil Nadu Cup bug report\n" +
+            $"Device: {SystemInfo.deviceModel}, {SystemInfo.operatingSystem}\n" +
+            $"Memory: {SystemInfo.systemMemorySize} MB, graphics: {SystemInfo.graphicsDeviceName}\n" +
+            $"Game version: {Application.version}\n" +
+            "Settings:\n" + Settings.Summary + "\n" + Settings.ExtraSummary + "\n" +
+            "What happened: ";
+        GUIUtility.systemCopyBuffer = report;
+        saveNote = "Bug report copied. Paste it into your message to the developer. Nothing was sent.";
+        RefreshSettingsText();
+    }
+
+    // Writes the lifetime stats to a CSV file in the app's own storage (not the gallery). Nothing is sent.
+    void ExportStatsCsv()
+    {
+        try
+        {
+            RecordBook b = Records.Book;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("stat,value");
+            sb.AppendLine($"matches_played,{b.matchesPlayed}");
+            sb.AppendLine($"matches_won,{b.matchesWon}");
+            sb.AppendLine($"lifetime_tags,{b.lifetimeTags}");
+            sb.AppendLine($"biggest_raid,{b.biggestRaid}");
+            sb.AppendLine($"most_tags_in_raid,{b.mostTagsInRaid}");
+            sb.AppendLine($"seasons_completed,{b.seasonsCompleted}");
+            sb.AppendLine($"championships,{b.championships}");
+            sb.AppendLine($"best_gauntlet,{b.bestGauntlet}");
+            sb.AppendLine($"best_time_attack,{b.bestTimeAttack}");
+            sb.AppendLine($"best_survival,{b.bestSurvival}");
+            foreach (int w in b.seasonWins) sb.AppendLine($"season_wins,{w}");
+            string file = Application.persistentDataPath + "/kabaddi_stats.csv";
+            System.IO.File.WriteAllText(file, sb.ToString());
+            saveNote = "Stats saved to the app's storage as kabaddi_stats.csv (not your gallery).";
+        }
+        catch (System.Exception e)
+        {
+            saveNote = "Could not save the stats file: " + e.Message;
+        }
+        RefreshSettingsText();
+    }
+
+    // Two taps: the first arms it, the second deletes every save, record and setting on this phone.
+    void EraseAllData()
+    {
+        if (!eraseArmed)
+        {
+            eraseArmed = true;
+            saveNote = "Tap ERASE ALL DATA again to delete every career, record and setting on this phone. This cannot be undone.";
+            RefreshSettingsText();
+            return;
+        }
+        eraseArmed = false;
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.Save();
+        Records.Reset();
+        Application.targetFrameRate = 60;
+        sfx?.ApplySettings();
+        ShowTitle();
+    }
 
     void ReplayTutorial() => ShowStory(Story.Tutorial, ShowSettings);
 
@@ -722,6 +812,9 @@ public class Game : MonoBehaviour
     float clapLeft, scorePunch, secondBuzz;   // crowd clap timer, score punch, second vibration pulse
     GameObject settingsPage3, creditsPanel;
     Text settingsText3, pauseNote, tipText;
+    bool eraseArmed, autoLowFps;   // ERASE ALL DATA is two taps; autoLowFps drops to 30 on a slow phone
+    float fpsTime;
+    int fpsFrames;
     readonly System.Collections.Generic.Dictionary<Text, Color> savedTextColours = new System.Collections.Generic.Dictionary<Text, Color>();
 
     void RefreshHud()
@@ -1440,7 +1533,8 @@ public class Game : MonoBehaviour
         {
             Records.AddSeason(career.Champion);
             Records.AddSeasonLog(career.ArchiveLine());
-            if (career.Champion) { sfx.PlayFanfare(true); Confetti.Burst(camTransform.position + camTransform.forward * 4f); }
+            Records.AddSeasonWins(career.Wins);
+            if (career.Champion) { sfx.PlayFanfare(true); if (!Settings.BatterySaver) Confetti.Burst(camTransform.position + camTransform.forward * 4f); }
             Board.RecordSeason(career.Wins);
             if (career.Champion)
             {

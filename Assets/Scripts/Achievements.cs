@@ -58,9 +58,18 @@ public static class Achievements
         return n;
     }
 
+    // Badge tier from the achievements unlocked so far: bronze at three, silver at six, gold for all.
+    public static string Tier()
+    {
+        int got = 0;
+        foreach (Item i in All) if (Has(i.Id)) got++;
+        if (got == All.Length) return "GOLD";
+        return got >= 6 ? "SILVER" : got >= 3 ? "BRONZE" : "NONE YET";
+    }
+
     public static string Text()
     {
-        var sb = new System.Text.StringBuilder("Achievements\n");
+        var sb = new System.Text.StringBuilder("Achievements   Badge tier: " + Tier() + "\n");
         foreach (Item i in All) sb.AppendLine((Has(i.Id) ? "[x] " : "[ ] ") + i.Title);
         return sb.ToString();
     }

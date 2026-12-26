@@ -77,6 +77,7 @@ public class Tournament
     [SerializeField] int captain;
     [SerializeField] int trainingPoints;
     [SerializeField] int morale = 50; // 0 to 100; up after a win, down after a loss
+    [SerializeField] int saveVersion;     // which save format this career was written in (see SaveSystem)
     [SerializeField] int wins;
     [SerializeField] int losses;
     [SerializeField] bool champion;
@@ -131,6 +132,16 @@ public class Tournament
     public string Village => village;
     public Team Home => home;
     public int Wins => wins;
+    public int SaveVersion => saveVersion;
+    public void SetSaveVersion(int v) => saveVersion = v;
+
+    // Brings an older save up to date. Players from before contracts had no contract set, so they get two seasons.
+    public void Migrate()
+    {
+        foreach (PlayerData p in squad)
+            if (p.Contract <= 0) p.Contract = 2;
+        saveVersion = SaveSystem.CurrentVersion;
+    }
     public int Losses => losses;
     public bool Champion => champion;
     public bool Eliminated => eliminated;

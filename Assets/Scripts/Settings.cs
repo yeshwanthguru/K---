@@ -126,10 +126,13 @@ public static class Settings
     public static bool TackleSlow { get => GetFlag("set_tackleslow", false); set => SetFlag("set_tackleslow", value); }
     // Experienced players can switch off the one-time tips.
     public static bool SkipTips { get => GetFlag("set_notips", false); set => SetFlag("set_notips", value); }
+    // Battery saver: 30 frames a second, and no crowd claps or confetti.
+    public static bool BatterySaver { get => GetFlag("set_battery", false); set => SetFlag("set_battery", value); }
 
     public static string ExtraSummary =>
         $"Reduced motion {OnOff(ReduceMotion)}   High contrast {OnOff(HighContrast)}\n" +
-        $"Tackle slow-motion {OnOff(TackleSlow)}   Tips {(SkipTips ? "OFF" : "ON")}";
+        $"Tackle slow-motion {OnOff(TackleSlow)}   Tips {(SkipTips ? "OFF" : "ON")}\n" +
+        $"Battery saver {OnOff(BatterySaver)}";
 
     static string OnOff(bool b) => b ? "ON" : "OFF";
 

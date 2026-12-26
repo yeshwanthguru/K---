@@ -318,3 +318,34 @@ Not verified: nothing has been compiled. The off-season screen layout, the budge
 Batch 6 notes: 14 items built, 3 of them partial (127, 130, 139). 11 skipped, each with its reason above. The new Settings page 3 is reached from the MORE button on the second settings page.
 
 Not verified: nothing has been compiled. The high-contrast text colour, the scoreboard pulse, the claps, the fanfare and chime volumes, the photo capture, and the slow-motion timing all need a check on a phone.
+## Batch 7 of the 100-feature list (items 151 to 175)
+
+- [ ] 151. Auto-save after every raid: skipped. The career only changes when a match ends, and that already saves. A save mid-match would also need the match state saved, which is not built.
+- [x] 152. Backup copy of the career save: the previous good copy is kept, and it is restored automatically if the main save is damaged
+- [x] 153. Save versioning with a migration step: saves now carry a version (2). Older saves are migrated on load, so players from before contracts get two seasons.
+- [ ] 154. Settings included in the export code: skipped. The export code still holds the career only.
+- [x] 155. Automatic frame-rate scaling: a phone that averages under 40 frames a second drops to 30. It is checked every three seconds.
+- [ ] 156. Particle pooling: skipped. The game has no particle systems; confetti is created only on a cup win.
+- [x] 157. Asset-size budget check: tools/check-budget.sh fails on any file over 5 MB or an Assets folder over 50 MB. Run it before each build.
+- [x] 158. Edit-mode unit tests for the rules: three tests in Assets/Tests/Editor/RulesTests.cs (partial: they cover pricing and stadium costs only, and need the Unity Test Framework package). Not run.
+- [ ] 159. Seeded matches: skipped. Match and sound effects share one random stream, so a seed would not replay the same result. A separate random source is needed first.
+- [ ] 160. Share a match as a seed code: skipped; depends on 159.
+- [x] 161. Badge tier on the achievements screen: bronze at three achievements, silver at six, gold for all
+- [x] 162. Wins-per-season chart on the records screen (last ten seasons, as a text bar chart)
+- [ ] 163. Season recap slideshow: skipped; not built.
+- [ ] 164. String table for all text: skipped. Tamil is on hold, and the text is still written inline.
+- [ ] 165. Tamil font fallback: skipped; Tamil is on hold.
+- [x] 166. Keyboard controls for testing: already in place (A and D, Space, F, 1 to 3, T, S)
+- [x] 167. Gamepad support (partial): the gamepad left stick moves the raider, through Unity's default Horizontal axis. Gamepad buttons are not mapped, and this is untested.
+- [x] 168. Data-wipe button with confirmation: ERASE ALL DATA on the accessibility page takes two taps
+- [x] 169. Privacy summary (partial): a privacy line on the credits screen. There is no separate screen.
+- [ ] 170. In-game glossary: skipped; not built.
+- [x] 171. Export match stats as a local CSV: STATS CSV on the accessibility page writes to the app's storage (not the gallery)
+- [x] 172. Bug-report text copied to the clipboard: BUG REPORT on the accessibility page. Nothing is sent.
+- [x] 173. Battery-saver setting: 30 frames a second, and no crowd claps or confetti
+- [ ] 174. Opt-in festival reminder: skipped. It needs Android's notification API, which is not in the project.
+- [ ] 175. Replayable tutorial for each new mechanic: skipped. The existing full tutorial can be replayed from Settings; per-mechanic replay is not built.
+
+Batch 7 notes: 14 items built, 3 of them partial (158, 167, 169). 11 skipped, each with its reason above. 166 was already in place.
+
+Not verified: nothing has been compiled. The save backup and migration, the frame-rate drop, the erase flow, the gamepad stick, the CSV file, and the bug-report clipboard all need a check on a phone. Run tools/check-budget.sh on the laptop before each build.
