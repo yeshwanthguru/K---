@@ -7,7 +7,7 @@ public static class Story
         $"You are {t.PlayerName}. Fast feet, a loud voice, and a village that is counting on you.",
         $"The Tamil Nadu Kabaddi Cup has invited {t.Home.Name} from {t.Home.City}.",
         $"Manager {t.Home.Manager} says the state teams will not respect a village boy. Prove them wrong.",
-        $"Coach {t.Home.Coach} draws a circle in the red earth. 'Five matches. Win them all, then we talk about glory.'"
+        $"Coach {t.Home.Coach} draws a circle in the red earth. 'Four league matches, then the knockouts. Win them all, then we talk about glory.'"
     };
 
     public static readonly string[] Tutorial =
@@ -22,12 +22,16 @@ public static class Story
         "If every defender on a team is tagged out, that's an ALL-OUT. The raiding side gets 2 bonus points, and the defence comes back on court."
     };
 
+    static string CaptainName(Team o) => string.IsNullOrEmpty(o.Captain) ? "their captain" : o.Captain;
+
     public static string[] Briefing(Tournament t)
     {
         var o = t.CurrentOpponent;
         string opening = t.IsFinal
-            ? $"The final. {o.Name} from {o.City} is the strongest team in the state."
-            : $"Round {t.RoundNumber} of {Tournament.TotalMatches}. {o.Name} from {o.City} is next.";
+            ? $"The final. {o.Name} from {o.City} won their way here, and they want the cup."
+            : t.IsSemi
+                ? $"Semi-final. {o.Name} from {o.City} stands between you and the final."
+                : $"Round {t.RoundNumber} of {Tournament.LeagueMatches}. {o.Name} from {o.City} is next.";
 
         return new[]
         {
@@ -42,17 +46,17 @@ public static class Story
         };
     }
 
-    static string CaptainName(Team o) => string.IsNullOrEmpty(o.Captain) ? "their captain" : o.Captain;
-
     // The season's ending, picked from the result. Shown on the result screen.
     public static string[] Ending(Tournament t)
     {
         if (t.Champion && t.Wins == Tournament.TotalMatches)
-            return new[] { "PERFECT SEASON", $"Five wins out of five. {t.Home.Name} never lost, and {t.Village} will tell this story for years." };
+            return new[] { "PERFECT SEASON", $"Every match won, {t.Home.Name} never lost, and {t.Village} will tell this story for years." };
         if (t.Champion)
             return new[] { "CHAMPIONS", $"The Tamil Nadu Kabaddi Cup goes home to {t.Village}." };
-        if (t.Wins >= 3)
+        if (t.Stage == Tournament.TotalMatches)
             return new[] { "A PROUD RUNNER-UP", $"{t.Wins} wins and a final lost. Coach {t.Home.Coach} says the next season starts tomorrow." };
+        if (t.Stage == Tournament.TotalMatches - 1)
+            return new[] { "OUT IN THE SEMI-FINAL", $"{t.Wins} wins this season, so close to the final. Manager {t.Home.Manager} says the village is still proud." };
         return new[] { "A LONG ROAD HOME", $"{t.Wins} wins this season. Manager {t.Home.Manager} still believes in you." };
     }
 
@@ -85,6 +89,13 @@ public static class Story
             {
                 score + " Runners-up.",
                 $"Manager {t.Home.Manager}: 'The village still carries you home.'"
+            };
+
+        if (t.IsSemi)
+            return new[]
+            {
+                score + $" Knocked out by {o.Name} in the semi-final.",
+                $"Coach {t.Home.Coach}: 'The village will be waiting. Next season, we go all the way.'"
             };
 
         return new[]

@@ -53,7 +53,7 @@
 ## Tournaments and records
 - [x] Festival cups (Pongal Cup in January, Tamil New Year Cup in April; each replaces the weekly challenge on its dates)
 - [x] Weekly challenges (one per week, shown on the title screen; a career match that completes it gives +1 training point)
-- [ ] Knockout bracket after the league
+- [x] Knockout bracket after the league (top four go through to a semi-final and a final; other teams' results are simulated)
 - [ ] State-wide tiers (village, district, state)
 - [x] Local record book (biggest raid, most tags in one raid, matches won, seasons and championships)
 - [x] Share card: COPY RESULT copies a one-line season summary to the clipboard (you share it yourself)

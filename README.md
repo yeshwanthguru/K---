@@ -8,7 +8,7 @@ Dialogue and UI are in English for now.
 
 - **Random career**: player name, village, home team, manager, coach and captain. REROLL gives new ones.
 - **Tutorial**: a short coach briefing before your first match and your first quick match.
-- **Season**: four league matches against teams from other Tamil Nadu cities, then a final against the strongest team.
+- **Season**: a five-team league (you and four Tamil Nadu cities). Each team plays four matches, and the top four go through to a semi-final and a final. The other teams' results are simulated, and the league table is on the fixtures page.
 - **Squad**: seven players, four on court. Pick the captain and spend training points on the captain's stats.
 - **Injuries**: a player who plays can get hurt (about 1 in 12 chance per match). An injured player sits out the next match, and a bench player comes in.
 - **Village events**: between matches, a short choice that changes money, morale or training points. Money starts at Rs 1000.
@@ -81,13 +81,13 @@ For Google Play later, you will need a release keystore and the App Bundle (`.aa
 - Sounds are simple generated tones, not real recordings.
 - Starting a new career with PLAY replaces the saved one.
 - The rival captain has a name and lines in the briefing, but no separate storyline yet.
-- No Tamil language yet, and no commentary. No knockout bracket, state tiers, online play, or cosmetic shop yet.
+- No Tamil language yet, and no commentary. No state tiers, online play, or cosmetic shop yet.
 - This code has not been compiled in Unity. If you get compile errors, paste them and the fix will follow.
 
 ## Next steps
 
 1. Compile and play one full season. Fix anything that breaks.
 2. Tune the numbers that matter most on a real phone: injury rate, village event costs, and the revival hold time.
-3. Add the knockout bracket and state tiers.
+3. Add state-wide tiers.
 4. Replace capsules with a simple kabaddi player model and animations.
 5. Add Tamil dialogue and commentary.

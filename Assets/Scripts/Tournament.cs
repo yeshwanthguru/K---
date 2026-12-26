@@ -36,21 +36,42 @@ public class MatchRecord
     public int Theirs;
 }
 
-// The player's season: four league matches, then a final against the strongest team.
-// Also holds the squad, the captain, and training points.
+// A match the player is not in. Team numbers: 0 is the player's team, 1 to 4 are the opponents.
+[System.Serializable]
+public class AiResult
+{
+    public int A;
+    public int B;
+    public int ScoreA;
+    public int ScoreB;
+
+    public int Winner => ScoreA > ScoreB ? A : B;
+}
+
+// The player's season: a five-team league (each team plays four matches), then a semi-final and a final.
+// The top four in the league go through: 1st v 4th and 2nd v 3rd. Results between the other teams are
+// simulated once, when the season starts, and saved with the career.
 [System.Serializable]
 public class Tournament
 {
-    public const int TotalMatches = 5;
+    public const int LeagueMatches = 4;
+    public const int TotalMatches = 6; // 4 league + semi-final + final
     public const int SquadSize = 7;
     public const int Starters = 4;
     public const float InjuryChance = 0.08f; // chance that a player who played is hurt
+
+    const int SemiStage = 4;
+    const int FinalStage = 5;
 
     [SerializeField] string playerName;
     [SerializeField] string village;
     [SerializeField] Team home;
     [SerializeField] List<Team> opponents = new List<Team>();
     [SerializeField] List<MatchRecord> records = new List<MatchRecord>();
+    [SerializeField] List<AiResult> leagueAi = new List<AiResult>();
+    [SerializeField] bool hasOtherSemi;
+    [SerializeField] AiResult otherSemi;
+    [SerializeField] bool eliminated;
     [SerializeField] List<PlayerData> squad = new List<PlayerData>();
     [SerializeField] int captain;
     [SerializeField] int trainingPoints;
@@ -73,11 +94,16 @@ public class Tournament
         cities.Remove(homeCity);
         Shuffle(cities);
 
-        for (int i = 0; i < TotalMatches; i++)
+        for (int i = 0; i < LeagueMatches; i++)
             opponents.Add(Team.Create(cities[i], Random.Range(1, 6)));
 
-        // Weakest first, so the final (last entry) is the strongest team.
+        // Weakest first, so the toughest league opponent is the last one the player faces.
         opponents.Sort((a, b) => a.Strength.CompareTo(b.Strength));
+
+        // The matches between the four opponents, played out now so the league table is complete.
+        for (int a = 1; a <= LeagueMatches; a++)
+            for (int b = a + 1; b <= LeagueMatches; b++)
+                leagueAi.Add(Play(a, b));
 
         for (int i = 0; i < SquadSize; i++)
             squad.Add(PlayerData.Create());
@@ -89,6 +115,7 @@ public class Tournament
     public int Wins => wins;
     public int Losses => losses;
     public bool Champion => champion;
+    public bool Eliminated => eliminated;
 
     public IReadOnlyList<PlayerData> Squad => squad;
     public int Captain => captain;
@@ -124,15 +151,53 @@ public class Tournament
         return lineup;
     }
 
-    // Saves from older versions have no squad, so they can't be continued.
-    public bool IsValid => squad.Count == SquadSize && opponents.Count == TotalMatches;
+    // Saves from older versions (five-match seasons) can't be continued.
+    public bool IsValid => squad.Count == SquadSize && opponents.Count == LeagueMatches && leagueAi.Count == 6;
 
     public int Stage => records.Count;
-    public Team CurrentOpponent => opponents[Stage];
+    public bool LeagueOver => records.Count >= LeagueMatches;
+    public bool IsSemi => records.Count == SemiStage;
+    public bool IsFinal => records.Count == FinalStage;
+    public bool Finished => eliminated || records.Count >= TotalMatches;
     public int RoundNumber => Stage + 1;
-    public bool IsFinal => Stage == TotalMatches - 1;
-    public bool Finished => Stage >= TotalMatches;
+    public string RoundLabel =>
+        Stage < LeagueMatches ? $"Round {Stage + 1} of {LeagueMatches}" : IsSemi ? "Semi-final" : "Final";
+    public Team CurrentOpponent => OpponentAt(Stage);
     public float Difficulty => 0.6f + 0.15f * CurrentOpponent.Strength;
+
+    // Team number to team: 0 is the player's team.
+    public Team TeamAt(int n) => n == 0 ? home : opponents[n - 1];
+
+    // Team numbers in league order: points, then points difference, then team number.
+    public List<int> Order()
+    {
+        Tally(out int[] played, out int[] won, out int[] pts, out int[] diff);
+        var order = new List<int> { 0, 1, 2, 3, 4 };
+        order.Sort((x, y) =>
+        {
+            int c = pts[y].CompareTo(pts[x]);
+            if (c == 0) c = diff[y].CompareTo(diff[x]);
+            return c != 0 ? c : x.CompareTo(y);
+        });
+        return order;
+    }
+
+    // The player's league position, 1 (top) to 5.
+    public int PlayerRank() => Order().IndexOf(0) + 1;
+
+    // The team the player faces at each stage.
+    Team OpponentAt(int stage)
+    {
+        if (stage < LeagueMatches) return opponents[stage];
+        if (stage == SemiStage)
+        {
+            int rank = PlayerRank();
+            if (rank > 4) return opponents[0]; // not qualified; no semi-final to play
+            List<int> order = Order();
+            return TeamAt(order[4 - rank]); // 1st v 4th, 2nd v 3rd
+        }
+        return hasOtherSemi ? TeamAt(otherSemi.Winner) : opponents[LeagueMatches - 1];
+    }
 
     public void CycleCaptain()
     {
@@ -149,6 +214,7 @@ public class Tournament
 
     public void RecordResult(bool won, int yours, int theirs)
     {
+        int playedStage = Stage;
         bool wasFinal = IsFinal;
         var o = CurrentOpponent;
         records.Add(new MatchRecord
@@ -162,6 +228,17 @@ public class Tournament
         if (won) wins++; else losses++;
         morale = Mathf.Clamp(morale + (won ? 10 : -10), 0, 100);
         if (wasFinal && won) champion = true;
+
+        // A lost knockout match ends the season.
+        if (!won && playedStage >= SemiStage) eliminated = true;
+
+        // After the last league match: out if not in the top four, otherwise play the other semi-final.
+        if (playedStage == LeagueMatches - 1)
+        {
+            int rank = PlayerRank();
+            if (rank > 4) eliminated = true;
+            else PlayOtherSemi(rank);
+        }
 
         // Injuries: players who were out recover, then each player who played may get hurt.
         List<PlayerData> played = Lineup();
@@ -182,27 +259,130 @@ public class Tournament
         trainingPoints++; // one training point per match played
     }
 
-    // Plain text list of every fixture, with results for the ones already played.
+    // The semi-final the player is not in: 1st v 4th and 2nd v 3rd, depending on where the player finished.
+    void PlayOtherSemi(int playerRank)
+    {
+        List<int> order = Order();
+        int a, b;
+        if (playerRank == 1 || playerRank == 4) { a = order[1]; b = order[2]; }
+        else { a = order[0]; b = order[3]; }
+        otherSemi = Play(a, b);
+        hasOtherSemi = true;
+    }
+
+    // Plays one simulated match. Stronger teams win more often, and there are no draws.
+    AiResult Play(int a, int b)
+    {
+        int sa = TeamAt(a).Strength;
+        int sb = TeamAt(b).Strength;
+        bool aWins = Random.value < sa / (float)(sa + sb);
+        int win = Random.Range(8, 16);
+        int lose = Random.Range(3, win);
+        return aWins
+            ? new AiResult { A = a, B = b, ScoreA = win, ScoreB = lose }
+            : new AiResult { A = a, B = b, ScoreA = lose, ScoreB = win };
+    }
+
+    // Wins, losses, points and points difference for all five teams. Team 0 is the player.
+    void Tally(out int[] played, out int[] won, out int[] pts, out int[] diff)
+    {
+        played = new int[5];
+        won = new int[5];
+        pts = new int[5];
+        diff = new int[5];
+
+        for (int i = 0; i < records.Count && i < LeagueMatches; i++)
+        {
+            MatchRecord r = records[i];
+            AddResult(played, won, pts, diff, 0, r.Won, r.Yours, r.Theirs);
+            AddResult(played, won, pts, diff, i + 1, !r.Won, r.Theirs, r.Yours);
+        }
+        foreach (AiResult m in leagueAi)
+        {
+            AddResult(played, won, pts, diff, m.A, m.ScoreA > m.ScoreB, m.ScoreA, m.ScoreB);
+            AddResult(played, won, pts, diff, m.B, m.ScoreB > m.ScoreA, m.ScoreB, m.ScoreA);
+        }
+    }
+
+    static void AddResult(int[] played, int[] won, int[] pts, int[] diff, int team, bool win, int scored, int conceded)
+    {
+        played[team]++;
+        if (win) { won[team]++; pts[team] += 2; }
+        diff[team] += scored - conceded;
+    }
+
+    // Plain text: league table, league fixtures, and the knockouts.
     public string FixturesText()
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"Team morale: {morale}/100     Money: Rs {money}");
         sb.AppendLine($"Team news: {lastNews}");
         sb.AppendLine();
-        for (int i = 0; i < TotalMatches; i++)
+
+        Tally(out int[] played, out int[] won, out int[] pts, out int[] diff);
+        List<int> order = Order();
+        sb.AppendLine("League table   (P played, W won, Pts points, Diff points difference)");
+        for (int rank = 0; rank < order.Count; rank++)
         {
-            string label = i == TotalMatches - 1 ? "Final" : "Round " + (i + 1);
+            int t = order[rank];
+            string mark = t == 0 ? "  (you)" : "";
+            sb.AppendLine($"{rank + 1}. {TeamAt(t).Name}{mark}   P{played[t]} W{won[t]} Pts{pts[t]} Diff{diff[t]:+0;-0;0}");
+        }
+        sb.AppendLine();
+
+        for (int i = 0; i < LeagueMatches; i++)
+        {
             Team o = opponents[i];
             if (i < records.Count)
             {
                 MatchRecord r = records[i];
-                sb.AppendLine($"{label}: {o.Name}   {(r.Won ? "WON" : "LOST")} {r.Yours}-{r.Theirs}");
+                sb.AppendLine($"Round {i + 1}: {o.Name}   {(r.Won ? "WON" : "LOST")} {r.Yours}-{r.Theirs}");
             }
             else
             {
-                sb.AppendLine($"{label}: {o.Name} ({o.City})   upcoming");
+                sb.AppendLine($"Round {i + 1}: {o.Name} ({o.City})   upcoming");
             }
         }
+        sb.AppendLine();
+
+        if (!LeagueOver)
+        {
+            sb.AppendLine("Knockouts: the top four go through. Semi-finals: 1st v 4th, 2nd v 3rd.");
+        }
+        else if (PlayerRank() > 4)
+        {
+            sb.AppendLine($"You finished {PlayerRank()}th and did not qualify for the knockouts.");
+        }
+        else
+        {
+            if (hasOtherSemi)
+                sb.AppendLine($"Other semi-final: {TeamAt(otherSemi.A).Name} v {TeamAt(otherSemi.B).Name}   winner: {TeamAt(otherSemi.Winner).Name}");
+
+            if (records.Count > SemiStage)
+            {
+                MatchRecord r = records[SemiStage];
+                sb.AppendLine($"Semi-final: you v {r.OpponentName}   {(r.Won ? "WON" : "LOST")} {r.Yours}-{r.Theirs}");
+            }
+            else
+            {
+                sb.AppendLine($"Semi-final: you v {CurrentOpponent.Name}   upcoming");
+            }
+
+            if (records.Count > FinalStage)
+            {
+                MatchRecord r = records[FinalStage];
+                sb.AppendLine($"Final: you v {r.OpponentName}   {(r.Won ? "WON" : "LOST")} {r.Yours}-{r.Theirs}");
+            }
+            else if (IsFinal)
+            {
+                sb.AppendLine($"Final: you v {CurrentOpponent.Name}   upcoming");
+            }
+            else
+            {
+                sb.AppendLine("Final: the winner of the other semi-final");
+            }
+        }
+
         sb.AppendLine();
         sb.AppendLine($"Record: {wins} wins, {losses} losses");
         return sb.ToString();

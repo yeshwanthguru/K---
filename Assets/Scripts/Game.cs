@@ -376,7 +376,7 @@ public class Game : MonoBehaviour
             hudTheirScore = match.TheirScore;
             scoreText.text = quickMode
                 ? $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
-                : $"Round {career.RoundNumber} of {Tournament.TotalMatches}    YOU {hudYourScore} - {hudTheirScore} {career.CurrentOpponent.City.ToUpper()}";
+                : $"{career.RoundLabel}    YOU {hudYourScore} - {hudTheirScore} {career.CurrentOpponent.City.ToUpper()}";
         }
 
         if (match.Instruction != hudInstruction)
@@ -458,7 +458,7 @@ public class Game : MonoBehaviour
             $"Team: {pending.Home.Name}\n" +
             $"Manager: {pending.Home.Manager}\n" +
             $"Coach: {pending.Home.Coach}\n\n" +
-            $"{Tournament.TotalMatches} matches. One champion.";
+            "Four league matches, then a semi-final and a final. One champion.";
     }
 
     void StartCareer()
