@@ -14,6 +14,7 @@
 - [x] Raider revival (a caught raider is held for 2 seconds and revived once; a second catch scores)
 - [x] Feints (a FEINT button or F key on your raid: defenders chase slowly and tackle rarely for 1.2 seconds, then a 4-second recharge)
 - [x] Defender formations (pick WIDE, BALANCED or TIGHT before each of your defences; 6 seconds to choose, keys 1/2/3 on a keyboard)
+- [x] Timeouts (two per match, during the formation pick; stops the clock; TIMEOUT button or T key; AI teams do not call them)
 - [ ] Pause menu and settings (difficulty, audio, left- or right-handed controls)
 - [x] Replay after a big tag or an all-out (a slow-motion moment; no full replay yet)
 

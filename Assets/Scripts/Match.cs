@@ -29,11 +29,14 @@ public class Match
     const float FeintTackleFactor = 0.2f; // and tackle at this fraction of their usual rate
     const float FormationTime = 6f;     // seconds to pick a formation before Balanced is used
     const float RevivalSeconds = 2f;    // a caught raider is held this long before revival
+    const int MaxTimeouts = 2;          // per match, for your side
 
     public MatchPhase Phase { get; private set; } = MatchPhase.Countdown;
     public int YourScore { get; private set; }
     public int TheirScore { get; private set; }
     public float RaidTimeLeft { get; private set; }
+    public int TimeoutsLeft { get; private set; } = MaxTimeouts;
+    public bool TimeoutCalled { get; private set; } // true while a timeout holds the formation clock
 
     // 1 when the raid starts, 0 when breath runs out. Shown as the breath meter.
     public float BreathFraction => raidSeconds > 0f ? Mathf.Clamp01(RaidTimeLeft / raidSeconds) : 0f;
@@ -138,8 +141,11 @@ public class Match
         }
         else if (Phase == MatchPhase.Formation)
         {
-            formationLeft -= dt;
-            if (formationLeft <= 0f) ChooseFormation(DefenceFormation.Balanced);
+            if (!TimeoutCalled)
+            {
+                formationLeft -= dt;
+                if (formationLeft <= 0f) ChooseFormation(DefenceFormation.Balanced);
+            }
         }
         else if (Phase == MatchPhase.YourRaid || Phase == MatchPhase.TheirRaid)
         {
@@ -175,6 +181,17 @@ public class Match
         feintCooldown = FeintCooldown;
         Notify(SfxType.Tag);
         LastEvent = "FEINT! The defenders bite.";
+    }
+
+    // Human input: during your formation pick, stop the clock. Two per match.
+    public bool CallTimeout()
+    {
+        if (Phase != MatchPhase.Formation || TimeoutCalled || TimeoutsLeft <= 0) return false;
+        TimeoutsLeft--;
+        TimeoutCalled = true;
+        Instruction = "TIMEOUT. Take your time. Pick your defence.";
+        LastEvent = $"Timeout called. {TimeoutsLeft} left.";
+        return true;
     }
 
     // Human input: try to tackle the raider while defending.
@@ -217,6 +234,7 @@ public class Match
     {
         Phase = MatchPhase.Formation;
         formationLeft = FormationTime;
+        TimeoutCalled = false;
         Instruction = "Pick your defence: 1 WIDE, 2 BALANCED or 3 TIGHT.";
         LastEvent = "";
     }

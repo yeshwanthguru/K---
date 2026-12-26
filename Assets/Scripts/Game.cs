@@ -12,6 +12,7 @@ public class Game : MonoBehaviour
 
     GameObject titlePanel, creationPanel, storyPanel, reportPanel, fixturesPanel, squadPanel, quickPanel, hud, resultPanel;
     GameObject continueButton, tagButton, tackleButton, feintButton, formationPanel, settingsPanel;
+    Button timeoutButton;
     Text settingsText;
     Text creationText, storyText, reportText, fixturesText, squadText, resultText;
     Text scoreText, infoText, eventText, timerText;
@@ -87,6 +88,7 @@ public class Game : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Alpha1)) ChooseFormation(DefenceFormation.Wide);
             if (Input.GetKeyDown(KeyCode.Alpha2)) ChooseFormation(DefenceFormation.Balanced);
             if (Input.GetKeyDown(KeyCode.Alpha3)) ChooseFormation(DefenceFormation.Tight);
+            if (Input.GetKeyDown(KeyCode.T)) match.CallTimeout();
         }
 
         // Slow motion for a moment after an all-out or a big raid (2.2 real seconds at 40% speed).
@@ -290,6 +292,7 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(formationPanel.transform, "1 WIDE", new Vector2(-600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Wide));
         UIBuilder.MenuButton(formationPanel.transform, "2 BALANCED", new Vector2(0, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Balanced));
         UIBuilder.MenuButton(formationPanel.transform, "3 TIGHT", new Vector2(600, 0), new Vector2(480, 200), () => ChooseFormation(DefenceFormation.Tight));
+        timeoutButton = UIBuilder.MenuButton(formationPanel.transform, "TIMEOUT", new Vector2(0, -260), new Vector2(560, 150), () => { if (match != null) match.CallTimeout(); });
         formationPanel.SetActive(false);
 
         settingsPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -364,7 +367,7 @@ public class Game : MonoBehaviour
 
     // Only touches the UI when something changed, so the game doesn't build new strings every frame.
     int hudYourScore = -1, hudTheirScore = -1, hudSeconds = -1;
-    string hudInstruction, hudEvent;
+    string hudInstruction, hudEvent, hudTimeout;
     bool hudTagShown, hudTackleShown;
     bool hudButtonsSet;
 
@@ -416,6 +419,17 @@ public class Game : MonoBehaviour
 
         bool formation = match.Phase == MatchPhase.Formation;
         if (formation != formationPanel.activeSelf) formationPanel.SetActive(formation);
+        if (formation)
+        {
+            string timeoutState = match.TimeoutCalled ? "TIMEOUT CALLED"
+                : match.TimeoutsLeft > 0 ? $"TIMEOUT ({match.TimeoutsLeft} left)" : "NO TIMEOUTS LEFT";
+            if (timeoutState != hudTimeout)
+            {
+                hudTimeout = timeoutState;
+                timeoutButton.GetComponentInChildren<Text>().text = timeoutState;
+                timeoutButton.interactable = match.TimeoutsLeft > 0 && !match.TimeoutCalled;
+            }
+        }
     }
 
     void ChooseFormation(DefenceFormation f)
@@ -495,7 +509,7 @@ public class Game : MonoBehaviour
         hudYourScore = -1;
         hudTheirScore = -1;
         hudSeconds = -1;
-        hudInstruction = null;
+        hudInstruction = null; hudTimeout = null;
         hudEvent = null;
         hudButtonsSet = false;
         SetOnly(hud);
@@ -532,7 +546,7 @@ public class Game : MonoBehaviour
         hudYourScore = -1;
         hudTheirScore = -1;
         hudSeconds = -1;
-        hudInstruction = null;
+        hudInstruction = null; hudTimeout = null;
         hudEvent = null;
         hudButtonsSet = false;
         SetOnly(hud);

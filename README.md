@@ -31,6 +31,7 @@ Dialogue and UI are in English for now.
   - ALL-OUT: if every defender is tagged out, the raiding side gets 2 bonus points and the defence comes back on court.
   - Feint: a short burst that slows the defenders' chase and makes them tackle less.
   - Defence formation: before each of your defences, pick WIDE, BALANCED or TIGHT.
+- Timeout: two per match, during the formation pick. It stops the 6-second clock so you can take your time. Keyboard: T.
   - Breath meter: the raid timer shows how much breath is left.
 - **Feel**: a slow-motion moment after an all-out or a big raid, a camera zoom on tags and scores, and a short shake and vibration on big moments.
 - **Sound and music**: whistle, tag, tackle and score sounds, crowd noise, and a looping background tune. All are generated in code, so there are no audio files yet.
@@ -83,7 +84,7 @@ For Google Play later, you will need a release keystore and the App Bundle (`.aa
 - Starting a new career with PLAY replaces the saved one.
 - The rival captain has a name and lines in the briefing, but no separate storyline yet.
 - No Tamil language yet, and no commentary. No state tiers, online play, or cosmetic shop yet.
-- No timeouts, mid-match substitutions, or tie-break shootout yet. A drawn match counts as a loss.
+- No mid-match substitutions or tie-break shootout yet. AI teams do not call timeouts. A drawn match counts as a loss.
 - This code has not been compiled in Unity. If you get compile errors, paste them and the fix will follow.
 
 ## Next steps
