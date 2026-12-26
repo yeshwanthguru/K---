@@ -44,6 +44,12 @@ public class Player
         Position = body.transform.position;
     }
 
+    // Tints the body, for example to show a tired defender. Tagged-out players stay grey.
+    public void Tint(Color c)
+    {
+        if (!Out) Paint(body, c);
+    }
+
     public void Destroy()
     {
         Object.Destroy(body);

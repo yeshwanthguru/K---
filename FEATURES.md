@@ -222,3 +222,35 @@ Not verified: nothing has been compiled. The economy numbers (prizes, wages, fan
 Batch 3 notes: the Settings screen is now two pages (MORE opens page 2). The MusicVolume and EffectsVolume settings are stored in PlayerPrefs. Save slot 1 keeps the original save key, so existing careers still load.
 
 Not verified: nothing has been compiled. The new screens, the slot button, the export and import flow and the safe-area layout need a check on a phone.
+
+## Batch 4 of the 100-feature list (items 76 to 100)
+
+- [x] 76. Half-time talk: one pick for the second half (hit harder, fresh legs, feint now, keep calm)
+- [x] 77. Tired defender: the human defender's kit fades toward red as they tire
+- [x] 78. Ankle hold: a risky tackle button; a landed hold scores one extra point, a missed one gives the raider a point (tap only, no swipe)
+- [x] 79. Triple feint: three feints in one raid (not necessarily in a row) earn one bonus point
+- [x] 80. Coach's sub: after two missed tackles in a row, the next formation pick allows a free substitution
+- [x] 81. Momentum: the last three raids, shown on the HUD
+- [x] 82. Crowd roar: a meter of your scoring raids and stops in a row, shown on the HUD and raising crowd volume
+- [x] 83. Slow-motion replays after big raids already existed; tapping now skips them
+- [x] 84. Night matches: about one in four dims the sun and the court (needs a directional light in the scene)
+- [ ] 85. Rain on wet courts: skipped. It needs a particle material that cannot be checked without Unity.
+- [x] 86. Fatigue warning: TIGHT tackles more but tires your defenders. Reinterpreted from injury risk, since injuries exist only in the career
+- [x] 87. Coin toss before every match: heads or tails; losing the toss means they raid first
+- [x] 88. Captain style setting: calm starts each of your raids on SAFE, fiery on ATTACK (one setting for the whole game, not per captain)
+- [x] 89. Rival raider adapts: after three stops in a row, its next raid is about 50% more aggressive
+- [x] 90. Rival tight defence: after three of your scoring raids in a row, the rival defends tight until you fail a raid
+- [x] 91. Slow-motion on the last raid when the score is level
+- [x] 92. Stars (0 to 3) on the report: a win, a win by five or more, and eight or more tags
+- [x] 93. Combo counter: tags in the current raid, on the HUD
+- [x] 94. Hero tackle: a defence tackle in the final raid that keeps you level or ahead plays a sound and a caption
+- [x] 95. Dummy defence in practice: the defence stands still and does not tackle
+- [x] 96. Raid pace setting: SHORT, STANDARD or LONG (about 0.75x, 1x and 1.35x raid time)
+- [x] 97. Defence tackles listed on the report. Reinterpreted: there are no per-player assist credits in the engine
+- [x] 98. Raider grade (A to D) from tags, for your raider only, not every player
+- [x] 99. Turnovers: your raids that did not score
+- [x] 100. Personal-best banner on the report: biggest raid and most tags in one raid
+
+Batch 4 notes: the coin toss adds one tap at the start of every career and quick match. Captain style and raid pace are on the MORE page of settings. The ankle hold button sits above the tackle button.
+
+Not verified: nothing has been compiled. The toss, the half-time talk, the night lighting (it depends on the scene's directional light), and the balance of the new rules (rival adaptation, stars, ankle hold odds) all need a check on a phone.

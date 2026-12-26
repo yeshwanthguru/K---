@@ -30,6 +30,12 @@ public class Game : MonoBehaviour
     Button slotButton;
     InputField importInput;
     string saveNote = "";
+    GameObject ankleButton, talkPanel, tossPanel;
+    Button dummyButton;
+    bool dummyOn;
+    Light sun;
+    Color dayAmbient;
+    float dayIntensity = 1f;
     System.Collections.Generic.HashSet<string> hintsShown = new System.Collections.Generic.HashSet<string>();
     GameObject huddleSubButton, planButton, callButton;
     string hudStreak, hudPlan, hudRaiderSub;
@@ -100,7 +106,9 @@ public class Game : MonoBehaviour
             if (slowLeft <= 0f) Time.timeScale = 1f;
         }
         if (match != null && !matchEnded && Input.GetKeyDown(KeyCode.Escape)) TogglePause();
+        if (slowLeft > 0f && Input.GetMouseButtonDown(0)) { slowLeft = 0f; Time.timeScale = 1f; } // tap to skip a slow-motion replay
         if (match == null || matchEnded || paused) return;
+        if (match.TossOpen) return;
         if (quickMode && quickKind == 1)
         {
             timeAttackLeft -= Time.unscaledDeltaTime;
@@ -377,6 +385,9 @@ public class Game : MonoBehaviour
             () => { if (match != null) match.PressTackle(); }).gameObject;
         feintButton = UIBuilder.ActionButton(hud.transform, "FEINT", new Vector2(1f, 0f), new Vector2(-540, 160), new Vector2(260, 200),
             () => { if (match != null) match.PressFeint(); }).gameObject;
+        ankleButton = UIBuilder.ActionButton(hud.transform, "ANKLE HOLD", new Vector2(1f, 0f), new Vector2(-260, 380), new Vector2(260, 120),
+            () => { if (match != null) match.PressAnkleHold(); }).gameObject;
+        ankleButton.SetActive(false);
         UIBuilder.ActionButton(hud.transform, "PAUSE", new Vector2(0f, 1f), new Vector2(130, -70), new Vector2(220, 100), TogglePause);
         streakText = UIBuilder.Label(hud.transform, "", 26, new Vector2(0f, 1f), new Vector2(20, -150), new Vector2(900, 110));
         streakText.alignment = TextAnchor.MiddleLeft;
@@ -427,6 +438,8 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(settingsPage2.transform, "TUTORIAL", new Vector2(600, -40), new Vector2(460, 130), ReplayTutorial);
         UIBuilder.MenuButton(settingsPage2.transform, "SCREEN SHAKE", new Vector2(-600, -170), new Vector2(460, 130), () => ToggleSetting(11));
         UIBuilder.MenuButton(settingsPage2.transform, "CAMERA", new Vector2(0, -170), new Vector2(460, 130), () => ToggleSetting(12));
+        UIBuilder.MenuButton(settingsPage2.transform, "CAPTAIN STYLE", new Vector2(600, -170), new Vector2(460, 130), () => ToggleSetting(14));
+        UIBuilder.MenuButton(settingsPage2.transform, "RAID PACE", new Vector2(700, -300), new Vector2(300, 130), () => ToggleSetting(13));
         UIBuilder.MenuButton(settingsPage2.transform, "EXPORT SAVE", new Vector2(-300, -300), new Vector2(420, 130), ExportSave);
         UIBuilder.MenuButton(settingsPage2.transform, "IMPORT SAVE", new Vector2(300, -300), new Vector2(420, 130), ImportSave);
         importInput = MakeInputField(settingsPage2.transform, new Vector2(-300, -430), new Vector2(1000, 110), 0);
@@ -463,6 +476,20 @@ public class Game : MonoBehaviour
         UIBuilder.MenuButton(confirmPanel.transform, "STAY", new Vector2(300, -180), new Vector2(420, 140), CancelQuit);
         confirmPanel.SetActive(false);
 
+        talkPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        UIBuilder.Label(talkPanel.transform, "Half time: one talk for the second half", 60, Center, new Vector2(0, 360), new Vector2(1500, 120));
+        UIBuilder.MenuButton(talkPanel.transform, "HIT HARDER", new Vector2(-340, 120), new Vector2(560, 130), () => PickTalk(0));
+        UIBuilder.MenuButton(talkPanel.transform, "FRESH LEGS", new Vector2(340, 120), new Vector2(560, 130), () => PickTalk(1));
+        UIBuilder.MenuButton(talkPanel.transform, "FEINT NOW", new Vector2(-340, -40), new Vector2(560, 130), () => PickTalk(2));
+        UIBuilder.MenuButton(talkPanel.transform, "KEEP CALM", new Vector2(340, -40), new Vector2(560, 130), () => PickTalk(3));
+        talkPanel.SetActive(false);
+
+        tossPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.92f)).gameObject;
+        UIBuilder.Label(tossPanel.transform, "Call the coin toss", 70, Center, new Vector2(0, 260), new Vector2(1400, 120));
+        UIBuilder.MenuButton(tossPanel.transform, "HEADS", new Vector2(-300, -20), new Vector2(460, 150), () => PickToss(true));
+        UIBuilder.MenuButton(tossPanel.transform, "TAILS", new Vector2(300, -20), new Vector2(460, 150), () => PickToss(false));
+        tossPanel.SetActive(false);
+
         practicePanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
         UIBuilder.Label(practicePanel.transform, "Practice Drills", 70, Center, new Vector2(0, 360), new Vector2(1400, 120));
         practiceText = UIBuilder.Label(practicePanel.transform, "", 34, Center, new Vector2(0, 110), new Vector2(1600, 340));
@@ -472,7 +499,8 @@ public class Game : MonoBehaviour
             drillButtons[i] = UIBuilder.MenuButton(practicePanel.transform, Drills.All[i].Title,
                 new Vector2(i % 2 == 0 ? -340 : 340, i < 2 ? -170 : -310), new Vector2(560, 120), () => StartDrill(index));
         }
-        UIBuilder.MenuButton(practicePanel.transform, "BACK", new Vector2(0, -440), new Vector2(420, 130), ShowTitle);
+        dummyButton = UIBuilder.MenuButton(practicePanel.transform, "DUMMY DEFENCE: OFF", new Vector2(-340, -440), new Vector2(460, 130), ToggleDummy);
+        UIBuilder.MenuButton(practicePanel.transform, "BACK", new Vector2(340, -440), new Vector2(420, 130), ShowTitle);
         practicePanel.SetActive(false);
 
         boardPanel = UIBuilder.Panel(canvas, new Color(0f, 0f, 0f, 0.9f)).gameObject;
@@ -536,6 +564,8 @@ public class Game : MonoBehaviour
             case 10: Settings.Subtitles = !Settings.Subtitles; break;
             case 11: Settings.ScreenShake = !Settings.ScreenShake; break;
             case 12: Settings.CameraFollow = !Settings.CameraFollow; break;
+            case 13: Settings.CyclePace(); break;
+            case 14: Settings.CaptainFiery = !Settings.CaptainFiery; break;
         }
         sfx?.ApplySettings();
         RescaleText();
@@ -619,7 +649,7 @@ public class Game : MonoBehaviour
         {
             hudYourScore = match.YourScore;
             hudTheirScore = match.TheirScore;
-            sfx.SetCrowdLevel(1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f));
+            sfx.SetCrowdLevel(Mathf.Max(1f - Mathf.Clamp01(Mathf.Abs(match.YourScore - match.TheirScore) / 6f), match.RoarLevel / 5f));
             scoreText.text = quickMode
                 ? (gauntlet ? $"Gauntlet round {gauntletRound}    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}"
                     : $"Quick match    YOU {hudYourScore} - {hudTheirScore} {quickOpponentCity.ToUpper()}")
@@ -667,8 +697,11 @@ public class Game : MonoBehaviour
             tagButton.SetActive(yourRaid);
             feintButton.SetActive(yourRaid);
             tackleButton.SetActive(theirRaid);
+            ankleButton.SetActive(theirRaid);
         }
 
+        if (talkPanel.activeSelf && !match.HalfTimeTalkOpen) talkPanel.SetActive(false);
+        if (match.HalfTimeTalkOpen && !talkPanel.activeSelf) talkPanel.SetActive(true);
         bool huddle = match.YourRaidNext;
         if (yourRaid) Hint("raid", "Steer LEFT and RIGHT. TAG a defender in reach, then get back before the tackle.");
         if (theirRaid) Hint("defend", "Steer to shadow the raider, and press TACKLE when he is close.");
@@ -690,6 +723,7 @@ public class Game : MonoBehaviour
             : quickMode && quickKind == 2 ? $"Raids stopped: {match.RaidsStopped}    Lives left: {match.LivesLeft}"
             : $"Empty raids in a row: {match.EmptyStreak}    Revival: {(match.RevivalAvailable ? "ready" : "used")}" +
             (quickMode ? "" : $"\n{match.WeatherName} weather, {match.CourtName} court");
+        streak += "\n" + match.MomentumText + "    Roar " + new string('|', match.RoarLevel) + (yourRaid ? $"    Combo {match.TagsThisRaid}" : "");
         if (streak != hudStreak) { hudStreak = streak; streakText.text = streak; }
 
         bool formation = match.Phase == MatchPhase.Formation;
@@ -708,7 +742,7 @@ public class Game : MonoBehaviour
                 timeoutButton.GetComponentInChildren<Text>().text = timeoutState;
                 timeoutButton.interactable = match.TimeoutsLeft > 0 && !match.TimeoutCalled;
             }
-            bool subsOpen = match.SubsLeft > 0 && nextBench < bench.Count;
+            bool subsOpen = (match.SubsLeft > 0 || match.SubSuggested) && nextBench < bench.Count;
             string subState = subsOpen ? $"SUB ({match.SubsLeft} left)" : "NO SUBS LEFT";
             if (subState != hudSub)
             {
@@ -761,6 +795,8 @@ public class Game : MonoBehaviour
 
         match?.Dispose();
         match = new Match(PlayerData.Create(), PlayerData.Create(), "Drill", 0.6f, -1, Drills.Raids);
+        match.SetDummy(dummyOn);
+        ApplyLighting(false);
         match.OnEvent = OnMatchEvent;
         sfx.StartCrowd();
         matchEnded = false;
@@ -1035,6 +1071,10 @@ public class Game : MonoBehaviour
 
         ApplyCourt(match);
         match.SetHomeAdvantage(career.HomeBonus);
+        match.SetCaptainStyle(Settings.CaptainFiery);
+        ApplyLighting(Random.value < 0.25f);
+        match.OpenToss();
+        tossPanel.SetActive(true);
         // Reset the HUD cache so the new match's text is drawn.
         hudYourScore = -1;
         hudTheirScore = -1;
@@ -1043,6 +1083,53 @@ public class Game : MonoBehaviour
         hudEvent = null;
         hudButtonsSet = false;
         SetOnly(hud);
+    }
+
+    void PickTalk(int pick)
+    {
+        match?.ChooseTalk(pick);
+        talkPanel.SetActive(false);
+    }
+
+    void PickToss(bool heads)
+    {
+        match?.ChooseToss(heads);
+        tossPanel.SetActive(false);
+    }
+
+    // Practice only: the defence stands still, so a drill can be rehearsed without a fight.
+    void ToggleDummy()
+    {
+        dummyOn = !dummyOn;
+        dummyButton.GetComponentInChildren<Text>().text = dummyOn ? "DUMMY DEFENCE: ON" : "DUMMY DEFENCE: OFF";
+    }
+
+    // About one match in four is at night: the sun is dimmed and the court is darker.
+    void ApplyLighting(bool night)
+    {
+        if (sun == null)
+        {
+            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l.type == LightType.Directional) { sun = l; break; }
+            }
+            if (sun == null) return;
+            dayIntensity = sun.intensity;
+            dayAmbient = RenderSettings.ambientLight;
+        }
+        sun.intensity = night ? dayIntensity * 0.35f : dayIntensity;
+        RenderSettings.ambientLight = night ? dayAmbient * 0.35f : dayAmbient;
+    }
+
+    // Shown on the report when this match beats your best biggest raid or most tags in one raid.
+    string PersonalBestNote()
+    {
+        var b = Records.Book;
+        if (b.matchesPlayed == 0) return "";
+        string note = "";
+        if (match.BiggestRaid > b.biggestRaid) note += $"\nNEW PERSONAL BEST: biggest raid, {match.BiggestRaid} points.";
+        if (match.MostTagsInRaid > b.mostTagsInRaid) note += $"\nNEW PERSONAL BEST: most tags in one raid, {match.MostTagsInRaid}.";
+        return note;
     }
 
     void ShowQuickMenu()
@@ -1074,6 +1161,10 @@ public class Game : MonoBehaviour
         match?.Dispose();
         match = new Match(PlayerData.Create(), PlayerData.Create(), opponent.Name, difficulty, -1, kind == 0 ? 6 : 999);
         match.SetSurvival(kind == 2 ? 5 : 0);
+        match.SetCaptainStyle(Settings.CaptainFiery);
+        ApplyLighting(Random.value < 0.25f);
+        match.OpenToss();
+        tossPanel.SetActive(true);
         quickKind = kind;
         timeAttackLeft = 180f;
         match.OnEvent = OnMatchEvent;
@@ -1094,6 +1185,7 @@ public class Game : MonoBehaviour
         matchEnded = true;
         Time.timeScale = 1f;
         sfx.StopCrowd();
+        ApplyLighting(false);
 
         if (quickMode)
         {
@@ -1138,7 +1230,7 @@ public class Game : MonoBehaviour
             }
             else
             {
-                challengeNote = CheckChallenge(false);
+                challengeNote = CheckChallenge(false) + PersonalBestNote();
                 Records.AddMatch(match, match.YourScore > match.TheirScore);
                 Achievements.Unlock(match, match.YourScore > match.TheirScore);
             }
@@ -1149,9 +1241,10 @@ public class Game : MonoBehaviour
         bool won = match.YourScore > match.TheirScore;
         string[] outro = Story.Outro(career, won, match.YourScore, match.TheirScore);
         career.RecordResult(won, match.YourScore, match.TheirScore);
+        string best = PersonalBestNote();
         Records.AddMatch(match, won);
         Achievements.Unlock(match, won);
-        challengeNote = CheckChallenge(true);
+        challengeNote = CheckChallenge(true) + best;
         challengeNote += career.AddRaiderXp(2 + match.RaidPoints);
 
         if (career.Finished)

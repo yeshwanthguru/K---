@@ -106,11 +106,25 @@ public static class Settings
     // Camera: FIXED stays still; FOLLOW pans gently toward the raider.
     public static bool CameraFollow { get => GetFlag("set_camfollow", false); set => SetFlag("set_camfollow", value); }
 
+    // Raid pace: short, standard or long raids. Standard is the default.
+    public static int RaidPace
+    {
+        get => PlayerPrefs.GetInt("set_pace", 1);
+        set { PlayerPrefs.SetInt("set_pace", value); PlayerPrefs.Save(); }
+    }
+    public static void CyclePace() => RaidPace = (RaidPace + 1) % 3;
+    public static float RaidPaceFactor => RaidPace == 0 ? 0.75f : RaidPace == 2 ? 1.35f : 1f;
+    public static string PaceName => RaidPace == 0 ? "SHORT" : RaidPace == 2 ? "LONG" : "STANDARD";
+
+    // Captain style: calm starts each of your raids on SAFE; fiery starts them on ATTACK.
+    public static bool CaptainFiery { get => GetFlag("set_captain", false); set => SetFlag("set_captain", value); }
+
     static string OnOff(bool b) => b ? "ON" : "OFF";
 
     public static string Summary =>
         $"Music {OnOff(Music)}   Sound {OnOff(Sound)}   Vibration {OnOff(Vibration)}   Haptics {(StrongHaptics ? "STRONG" : "LIGHT")}\n" +
         $"Music volume {VolumeText("vol_music")}   Effects volume {VolumeText("vol_fx")}   Text {TextSizeName}\n" +
         $"Low-end {OnOff(LowEnd)}   Colour-blind {OnOff(ColorBlind)}   Subtitles {OnOff(Subtitles)}\n" +
-        $"Screen shake {OnOff(ScreenShake)}   Camera {(CameraFollow ? "FOLLOW" : "FIXED")}   Kit {KitName}   Hard mode {(HardUnlocked ? "unlocked" : "win a cup")}";
+        $"Screen shake {OnOff(ScreenShake)}   Camera {(CameraFollow ? "FOLLOW" : "FIXED")}   Kit {KitName}   Hard mode {(HardUnlocked ? "unlocked" : "win a cup")}\n" +
+        $"Captain {(CaptainFiery ? "FIERY" : "CALM")}   Raid pace {PaceName}";
 }
