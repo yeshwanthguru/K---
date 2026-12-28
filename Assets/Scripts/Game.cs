@@ -402,8 +402,11 @@ public class Game : MonoBehaviour
         scoreText = UIBuilder.Label(hud.transform, "", 60, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1600, 100));
         infoText = UIBuilder.Label(hud.transform, "", 32, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1700, 70));
         eventText = UIBuilder.Label(hud.transform, "", 40, Center, new Vector2(0, 150), new Vector2(1200, 80));
-        timerText = UIBuilder.Label(hud.transform, "", 56, new Vector2(1f, 1f), new Vector2(-180, -70), new Vector2(300, 100));
+        timerText = UIBuilder.Label(hud.transform, "", 40, new Vector2(1f, 1f), new Vector2(-24, -20), new Vector2(460, 130));
+        timerText.alignment = TextAnchor.UpperRight;
         subtitleText = UIBuilder.Label(hud.transform, "", 36, Center, new Vector2(0, 230), new Vector2(1000, 60));
+        AddOutline(eventText);
+        AddOutline(subtitleText);
 
         leftButton = UIBuilder.ActionButton(hud.transform, "LEFT", Vector2.zero, new Vector2(230, 160), new Vector2(280, 200))
             .GetComponent<HoldButton>();
@@ -419,8 +422,8 @@ public class Game : MonoBehaviour
             () => { if (match != null) match.PressAnkleHold(); }).gameObject;
         ankleButton.SetActive(false);
         UIBuilder.ActionButton(hud.transform, "PAUSE", new Vector2(0f, 1f), new Vector2(130, -70), new Vector2(220, 100), TogglePause);
-        streakText = UIBuilder.Label(hud.transform, "", 26, new Vector2(0f, 1f), new Vector2(20, -150), new Vector2(900, 110));
-        streakText.alignment = TextAnchor.MiddleLeft;
+        streakText = UIBuilder.Label(hud.transform, "", 24, new Vector2(0f, 1f), new Vector2(20, -140), new Vector2(1100, 130));
+        streakText.alignment = TextAnchor.UpperLeft;
         huddleSubButton = UIBuilder.ActionButton(hud.transform, "SUB RAIDER", new Vector2(0.5f, 0f), new Vector2(-300, 420), new Vector2(300, 120),
             () => SubstituteRaider()).gameObject;
         planButton = UIBuilder.ActionButton(hud.transform, "PLAN", new Vector2(0.5f, 0f), new Vector2(0, 420), new Vector2(300, 120),
@@ -1276,9 +1279,17 @@ public class Game : MonoBehaviour
         if (match != null) match.ChooseFormation(f);
     }
 
+    // A dark outline keeps HUD text readable where it sits over the court.
+    static void AddOutline(Text t)
+    {
+        var o = t.gameObject.AddComponent<Outline>();
+        o.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        o.effectDistance = new Vector2(2f, -2f);
+    }
+
     // Breath meter as text: ten cells that empty during a raid.
     static string BreathText(float seconds, int bars) =>
-        "Breath [" + new string('#', bars) + new string('-', 10 - bars) + "] " + seconds.ToString("0.0") + "s";
+        "Breath\n[" + new string('#', bars) + new string('-', 10 - bars) + "] " + seconds.ToString("0.0") + "s";
 
     // ---------- Flow ----------
 
