@@ -142,8 +142,10 @@ public class Tournament
     public void Migrate()
     {
         foreach (PlayerData p in squad)
+        {
             if (p.Contract <= 0) p.Contract = 2;
             if (p.Age <= 0) p.Age = 24; // saves from before ages existed
+        }
         saveVersion = SaveSystem.CurrentVersion;
     }
     public int Losses => losses;

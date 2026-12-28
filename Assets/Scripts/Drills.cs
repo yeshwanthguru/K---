@@ -1,4 +1,6 @@
 // Practice drills: one short match each, with one goal. Passing a drill is saved.
+using UnityEngine;
+
 public static class Drills
 {
     public struct Drill
