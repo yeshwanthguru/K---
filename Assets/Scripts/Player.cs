@@ -24,6 +24,16 @@ public class Player
         body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.name = name;
         Object.Destroy(body.GetComponent<Collider>());
+
+        // A round head on top of the capsule. The body is scaled, so the head's local scale is set to give a world size of about 0.36 units.
+        GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        head.name = "Head";
+        Object.Destroy(head.GetComponent<Collider>());
+        head.transform.SetParent(body.transform, false);
+        head.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+        head.transform.localScale = new Vector3(0.6f, 0.4f, 0.6f);
+        Paint(head, new Color(0.62f, 0.42f, 0.28f));
+
         Reset(Vector3.zero);
     }
 
@@ -56,9 +66,12 @@ public class Player
     }
 
     // Sets the colour in a way that works with built-in and URP materials.
+    // The project uses the built-in pipeline, so every primitive is switched to the Standard shader explicitly.
     public static void Paint(GameObject g, Color c)
     {
         Material m = g.GetComponent<Renderer>().material;
+        Shader standard = Shader.Find("Standard");
+        if (standard != null && m.shader != standard) m.shader = standard;
         m.color = c;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
     }
