@@ -287,38 +287,82 @@ public class Game : MonoBehaviour
             cam = go.AddComponent<Camera>();
         }
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.07f, 0.1f, 0.18f);
+        cam.backgroundColor = new Color(0.04f, 0.07f, 0.11f);
         cam.fieldOfView = 50f;
         mainCam = cam;
-        cam.transform.position = new Vector3(0f, 13f, -15f);
-        cam.transform.rotation = Quaternion.Euler(42f, 0f, 0f);
+        // Broadcast-style angle: a little lower and further back than before, so the players read as figures.
+        cam.transform.position = new Vector3(0f, 10f, -14f);
+        cam.transform.rotation = Quaternion.Euler(36f, 0f, 0f);
         camTransform = cam.transform;
         camBase = cam.transform.position;
 
+        // Warm floodlight with soft shadows, plus a cool fill so the shadow side is not black.
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.intensity = 1.1f;
+        sun.intensity = 1.2f;
+        sun.color = new Color(1f, 0.95f, 0.85f);
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.8f;
         sun.transform.rotation = Quaternion.Euler(55f, -30f, 0f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.42f, 0.46f, 0.55f);
+
+        // Stadium floor, then the red earth court on top of it.
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.name = "Floor";
+        floor.transform.position = new Vector3(0f, -0.02f, 0f);
+        floor.transform.localScale = new Vector3(6f, 1f, 4f); // 60 x 40 units
+        Player.Paint(floor, new Color(0.14f, 0.36f, 0.2f));
+        Object.Destroy(floor.GetComponent<Collider>());
 
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Court";
         ground.transform.localScale = new Vector3(2f, 1f, 1f); // 20 x 10 units
-        Player.Paint(ground, new Color(0.55f, 0.32f, 0.16f));   // red earth
+        Player.Paint(ground, new Color(0.62f, 0.36f, 0.2f));   // red earth
+        Object.Destroy(ground.GetComponent<Collider>());
 
         Strip(new Vector3(0f, 0.02f, 0f), new Vector3(0.12f, 0.02f, 10f));  // centre line
         Strip(new Vector3(4.5f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f));  // bonus line
         Strip(new Vector3(-4.5f, 0.02f, 0f), new Vector3(0.08f, 0.02f, 10f)); // bonus line
         Strip(new Vector3(0f, 0.02f, 5f), new Vector3(20f, 0.02f, 0.12f)); // side line
         Strip(new Vector3(0f, 0.02f, -5f), new Vector3(20f, 0.02f, 0.12f)); // side line
+
+        BuildStands();
     }
 
     static void Strip(Vector3 pos, Vector3 size)
     {
+        Box(pos, size, Color.white);
+    }
+
+    static void Box(Vector3 pos, Vector3 size, Color color)
+    {
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
         g.transform.position = pos;
         g.transform.localScale = size;
-        Player.Paint(g, Color.white);
+        Player.Paint(g, color);
         Object.Destroy(g.GetComponent<Collider>());
+    }
+
+    // Stepped stands behind the far side and at both ends, with coloured seats along each step, so the court sits in a stadium.
+    // The near side stays open so the camera can see the court.
+    static void BuildStands()
+    {
+        Color concrete = new Color(0.22f, 0.24f, 0.29f);
+        Color[] seats = { new Color(0.85f, 0.2f, 0.2f), new Color(0.95f, 0.8f, 0.2f), new Color(0.2f, 0.5f, 0.9f), new Color(0.9f, 0.9f, 0.92f) };
+        for (int tier = 0; tier < 4; tier++)
+        {
+            float h = 0.8f + tier * 0.8f;
+            float z = 8f + tier * 1.4f;
+            Box(new Vector3(0f, h / 2f, z), new Vector3(28f, h, 1.4f), concrete);
+            Box(new Vector3(0f, h + 0.05f, z), new Vector3(28f, 0.1f, 1.4f), seats[tier % seats.Length]);
+
+            float x = 11f + tier * 1.4f;
+            Box(new Vector3(x, h / 2f, 0f), new Vector3(1.4f, h, 16f), concrete);
+            Box(new Vector3(x, h + 0.05f, 0f), new Vector3(1.4f, 0.1f, 16f), seats[(tier + 1) % seats.Length]);
+            Box(new Vector3(-x, h / 2f, 0f), new Vector3(1.4f, h, 16f), concrete);
+            Box(new Vector3(-x, h + 0.05f, 0f), new Vector3(1.4f, 0.1f, 16f), seats[(tier + 1) % seats.Length]);
+        }
     }
 
     // ---------- UI ----------
